@@ -69,6 +69,10 @@
     border-color: var(--accent-color);
 }
 
+.modal-content .field-error {
+    margin: -12px 0 18px;
+}
+
 .modal-actions {
     display: flex;
     justify-content: flex-end;
@@ -98,4 +102,30 @@
 
 .modal-button:hover {
     opacity: 0.9;
+}
+
+/* Phones: keep the card off the edges and give each action a full row. */
+@media (max-width: 600px) {
+    .modal-overlay {
+        padding: 16px;
+    }
+
+    .modal-content {
+        padding: 22px;
+        max-width: 100%;
+    }
+
+    .modal-content h3 {
+        font-size: 1.25rem;
+        margin-bottom: 16px;
+    }
+
+    .modal-actions {
+        flex-direction: column-reverse;
+        gap: 10px;
+    }
+
+    .modal-button {
+        width: 100%;
+    }
 }

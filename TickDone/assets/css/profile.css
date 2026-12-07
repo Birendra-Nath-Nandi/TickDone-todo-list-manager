@@ -94,13 +94,17 @@ body {
     margin-bottom: auto;
 }
 
-.detail-item label {
+.detail-label {
     display: block;
     font-size: 0.9rem;
     color: var(--secondary-color);
     font-weight: 600;
     margin-bottom: 8px;
     text-transform: uppercase;
+}
+
+.profile-details-card[aria-busy="true"] .detail-item p {
+    color: var(--secondary-color);
 }
 
 .detail-item p {
@@ -154,15 +158,39 @@ body {
 
 @media (max-width: 600px) {
     body {
-        padding: 20px;
+        padding: 20px 16px;
     }
     .profile-page-layout {
         padding: 0;
     }
+    .profile-identity-card {
+        padding: 28px 20px;
+    }
+    .profile-identity-card img {
+        max-width: 90px;
+    }
+    .profile-identity-card h2 {
+        font-size: 1.8rem;
+    }
+    .profile-details-card {
+        padding: 24px 20px;
+    }
+    .details-header {
+        font-size: 1.4rem;
+        padding-bottom: 18px;
+        margin-bottom: 18px;
+    }
     .details-grid {
         grid-template-columns: 1fr;
+        gap: 20px;
+    }
+    .detail-item p {
+        overflow-wrap: anywhere;
     }
     .profile-actions {
         flex-direction: column;
+        gap: 12px;
+        margin-top: 28px;
+        padding-top: 20px;
     }
 }

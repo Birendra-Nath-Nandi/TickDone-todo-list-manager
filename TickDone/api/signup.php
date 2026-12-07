@@ -1,107 +1,76 @@
 <?php
-// api/signup.php
-use PHPMailer\PHPMailer\PHPMailer;
-use PHPMailer\PHPMailer\Exception;
+/**
+ * POST /api/signup.php  { username, email, password }
+ * Creates the account and sends the verification email.
+ */
 
-require 'PHPMailer/Exception.php';
-require 'PHPMailer/PHPMailer.php';
-require 'PHPMailer/SMTP.php';
-require 'db_config.php';
+require __DIR__ . '/bootstrap.php';
+require_method('POST');
+require_json_request();
 
-$data = json_decode(file_get_contents('php://input'));
+$body = read_json_body();
+$username = body_string($body, 'username');
+$email = strtolower(body_string($body, 'email'));
+$password = (string) ($body['password'] ?? '');
 
-if (!empty($data->username) && !empty($data->email) && !empty($data->password)) {
-    
-    // --- Server-Side Validation Rules ---
-    // Username: 3-20 chars, no spaces, only letters, numbers, underscore, hyphen
-    if (!preg_match('/^[a-zA-Z0-9_-]{3,20}$/', $data->username)) {
-        http_response_code(400);
-        echo json_encode(['error' => 'Username must be 3-20 characters and contain only letters, numbers, underscores, and hyphens.']);
-        exit();
-    }
-    // Email: Must be a valid email format
-    if (!filter_var($data->email, FILTER_VALIDATE_EMAIL)) {
-        http_response_code(400);
-        echo json_encode(['error' => 'Please enter a valid email address.']);
-        exit();
-    }
-    // Password: At least 8 chars, 1 uppercase, 1 lowercase, 1 number, 1 special char
-    if (!preg_match('/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).{8,}$/', $data->password)) {
-        http_response_code(400);
-        echo json_encode(['error' => 'Password must be at least 8 characters long and include an uppercase letter, a number, and a special character.']);
-        exit();
-    }
-
-    // --- Check for existing username or email ---
-    $stmt = $conn->prepare("SELECT id FROM users WHERE username = :username OR email = :email");
-    $stmt->bindParam(':username', $data->username);
-    $stmt->bindParam(':email', $data->email);
-    $stmt->execute();
-
-    if ($stmt->rowCount() > 0) {
-        http_response_code(409);
-        echo json_encode(['error' => 'Username or email is already taken.']);
-        exit();
-    }
-    
-    // --- Create User (if validation passes) ---
-    $password_hash = password_hash($data->password, PASSWORD_DEFAULT);
-    $verification_token = bin2hex(random_bytes(50));
-
-    $stmt = $conn->prepare("INSERT INTO users (username, email, password, verification_token) VALUES (:username, :email, :password, :token)");
-    // ... (rest of the file is the same)
-    $stmt->bindParam(':username', $data->username);
-    $stmt->bindParam(':email', $data->email);
-    $stmt->bindParam(':password', $password_hash);
-    $stmt->bindParam(':token', $verification_token);
-
-    if ($stmt->execute()) {
-        // --- Send Verification Email ---
-        $mail = new PHPMailer(true);
-        try {
-            // Server settings for a local GMail setup
-            $mail->isSMTP();
-            $mail->Host       = 'smtp.gmail.com';
-            $mail->SMTPAuth   = true;
-            $mail->Username   = 'your_email_address';
-            $mail->Password   = 'your_app_password';
-            $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
-            $mail->Port       = 587;
-
-            // Recipients
-            $mail->setFrom('no-reply@tickdone.com', 'TickDone');
-            $mail->addAddress($data->email);
-
-            $protocol = 'http';
-            if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' || $_SERVER['SERVER_PORT'] == 443) {
-                $protocol = 'https';
-            }
-            if (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https') {
-                $protocol = 'https';
-            }
-            $host = $_SERVER['HTTP_HOST'];
-            $path = rtrim(dirname($_SERVER['PHP_SELF']), '/\\');
-            $verification_link = "{$protocol}://{$host}{$path}/verify.php?token=" . $verification_token;
-
-            // Content
-            $mail->isHTML(true);
-            $mail->Subject = 'Verify Your Email for TickDone';
-            $mail->Body    = "<h2>Welcome to TickDone!</h2><p>Please click the link below to verify your email address and complete your registration:</p><p><a href='{$verification_link}'>Verify My Email</a></p>";
-            $mail->AltBody = "Copy and paste this link into your browser to verify: {$verification_link}";
-
-            $mail->send();
-            echo json_encode(['success' => 'Registration successful! Please check your email to verify your account.']);
-
-        } catch (Exception $e) {
-            http_response_code(500);
-            echo json_encode(['error' => "Message could not be sent. Mailer Error: {$mail->ErrorInfo}"]);
-        }
-    } else {
-        http_response_code(500);
-        echo json_encode(['error' => 'Failed to create user.']);
-    }
-} else {
-    http_response_code(400);
-    echo json_encode(['error' => 'Incomplete data provided.']);
+$fields = [];
+if (($error = username_error($username)) !== null) {
+    $fields['username'] = $error;
 }
-?>
+if (($error = email_error($email)) !== null) {
+    $fields['email'] = $error;
+}
+if (($error = password_error($password)) !== null) {
+    $fields['password'] = $error;
+}
+
+if ($fields !== []) {
+    fail('Please check the highlighted fields.', 422, $fields);
+}
+
+$existingUsername = $pdo->prepare('SELECT id FROM users WHERE username = ? LIMIT 1');
+$existingUsername->execute([$username]);
+if ($existingUsername->fetch() !== false) {
+    fail('That username is already taken.', 409, ['username' => 'That username is already taken.']);
+}
+
+$existingEmail = $pdo->prepare('SELECT id FROM users WHERE email = ? LIMIT 1');
+$existingEmail->execute([$email]);
+if ($existingEmail->fetch() !== false) {
+    fail('An account with that email already exists.', 409, ['email' => 'An account with that email already exists.']);
+}
+
+$verificationToken = bin2hex(random_bytes(32));
+$passwordHash = password_hash($password, PASSWORD_DEFAULT);
+
+$insert = $pdo->prepare(
+    'INSERT INTO users (username, email, password, verification_token) VALUES (?, ?, ?, ?)'
+);
+
+try {
+    $insert->execute([$username, $email, $passwordHash, $verificationToken]);
+} catch (PDOException $exception) {
+    // Unique constraint - someone registered the same value a moment earlier.
+    if ($exception->getCode() === '23000') {
+        fail('That username or email is already registered.', 409);
+    }
+    throw $exception;
+}
+
+require_once __DIR__ . '/mailer.php';
+
+$verifyLink = api_url('verify.php?token=' . $verificationToken);
+$mail = send_verification_email($email, $username, $verifyLink);
+
+$response = [
+    'success' => true,
+    'message' => 'Account created. Check your inbox to verify your email address.',
+    'email' => $email,
+];
+
+if (APP_CONFIG['app']['debug'] && !$mail['sent']) {
+    $response['debug_verification_url'] = $verifyLink;
+    $response['mail_error'] = $mail['error'];
+}
+
+json_response($response, 201);

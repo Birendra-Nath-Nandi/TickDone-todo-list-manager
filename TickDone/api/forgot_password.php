@@ -1,75 +1,48 @@
 <?php
-use PHPMailer\PHPMailer\PHPMailer;
-use PHPMailer\PHPMailer\Exception;
+/**
+ * POST /api/forgot_password.php  { email }
+ * Sends a one-hour password reset link. The answer is always the same so the
+ * endpoint cannot be used to discover which addresses have accounts.
+ */
 
-require 'PHPMailer/Exception.php';
-require 'PHPMailer/PHPMailer.php';
-require 'PHPMailer/SMTP.php';
-require 'db_config.php';
+require __DIR__ . '/bootstrap.php';
+require_method('POST');
+require_json_request();
 
-$data = json_decode(file_get_contents('php://input'));
+$body = read_json_body();
+$email = strtolower(body_string($body, 'email'));
 
-if (empty($data->email)) {
-    http_response_code(400);
-    echo json_encode(['error' => 'Email address is required.']);
-    exit();
+if (($error = email_error($email)) !== null) {
+    fail($error, 422, ['email' => $error]);
 }
 
-// --- Server-Side Validation ---
-if (!filter_var($data->email, FILTER_VALIDATE_EMAIL)) {
-    http_response_code(400);
-    echo json_encode(['error' => 'Please enter a valid email address.']);
-    exit();
-}
+$response = [
+    'success' => true,
+    'message' => 'If an account with that email exists, we have sent a password reset link.',
+];
 
-$stmt = $conn->prepare("SELECT id FROM users WHERE email = :email");
-$stmt->bindParam(':email', $data->email);
-$stmt->execute();
+$stmt = $pdo->prepare('SELECT id, username FROM users WHERE email = ? LIMIT 1');
+$stmt->execute([$email]);
+$user = $stmt->fetch();
 
-if ($stmt->rowCount() > 0) {
-    $user = $stmt->fetch(PDO::FETCH_ASSOC);
-    $user_id = $user['id'];
+if ($user !== false) {
+    $token = bin2hex(random_bytes(32));
+    $expires = (new DateTimeImmutable('+1 hour'))->format('Y-m-d H:i:s');
 
-    $token = bin2hex(random_bytes(50));
-    $expires = date("Y-m-d H:i:s", time() + 3600); // Token expires in 1 hour
+    $update = $pdo->prepare(
+        'UPDATE users SET password_reset_token = ?, password_reset_expires = ? WHERE id = ?'
+    );
+    $update->execute([$token, $expires, (int) $user['id']]);
 
-    $updateStmt = $conn->prepare("UPDATE users SET password_reset_token = :token, password_reset_expires = :expires WHERE id = :id");
-    $updateStmt->bindParam(':token', $token);
-    $updateStmt->bindParam(':expires', $expires);
-    $updateStmt->bindParam(':id', $user_id);
-    
-    if ($updateStmt->execute()) {
-        $mail = new PHPMailer(true);
-        try {
-            $mail->isSMTP();
-            $mail->Host       = 'smtp.gmail.com';
-            $mail->SMTPAuth   = true;
-            $mail->Username   = 'your_email_address';
-            $mail->Password   = 'your_app_password';
-            $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
-            $mail->Port       = 587;
+    require_once __DIR__ . '/mailer.php';
 
-            $mail->setFrom('no-reply@tickdone.com', 'TickDone');
-            $mail->addAddress($data->email);
+    $resetLink = root_url('reset_password.html?token=' . $token);
+    $mail = send_password_reset_email($email, $user['username'], $resetLink);
 
-            $protocol = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? "https" : "http";
-            $host = $_SERVER['HTTP_HOST'];
-            $path = rtrim(dirname(dirname($_SERVER['PHP_SELF'])), '/\\'); // Go up to the root
-            $reset_link = "{$protocol}://{$host}{$path}/reset_password.html?token=" . $token;
-
-            $mail->isHTML(true);
-            $mail->Subject = 'Password Reset Request for TickDone';
-            $mail->Body    = "<p>You requested a password reset. Click the link below to set a new password:</p><p><a href='{$reset_link}'>Reset Password</a></p><p>This link will expire in one hour.</p>";
-            
-            $mail->send();
-            echo json_encode(['success' => 'Password reset link has been sent to your email.']);
-        } catch (Exception $e) {
-            http_response_code(500);
-            echo json_encode(['error' => 'Email could not be sent.']);
-        }
+    if (APP_CONFIG['app']['debug'] && !$mail['sent']) {
+        $response['debug_reset_url'] = $resetLink;
+        $response['mail_error'] = $mail['error'];
     }
-} else {
-    // To prevent user enumeration, send a success message even if the email doesn't exist.
-    echo json_encode(['success' => 'If an account with that email exists, a reset link has been sent.']);
 }
-?>
+
+json_response($response);

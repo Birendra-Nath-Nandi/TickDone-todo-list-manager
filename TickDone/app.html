@@ -3,6 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Your TickDone tasks, lists and due dates.">
+    <meta name="theme-color" content="#101114">
     <title>Dashboard - TickDone</title>
     <link rel="icon" type="image/png" href="./assets/images/logo.png">
     <link rel="stylesheet" href="./assets/css/global.css">
@@ -10,37 +12,31 @@
     <link rel="stylesheet" href="./assets/css/sidebar.css">
     <link rel="stylesheet" href="./assets/css/details-panel.css">
     <link rel="stylesheet" href="./assets/css/modal.css">
-    <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js" defer></script>
 </head>
 <body>
-    <script>
-        fetch('api/check_session.php')
-            .then(response => response.json())
-            .then(data => { if (!data.loggedIn) { window.location.href = 'login.html'; } })
-            .catch(() => window.location.href = 'login.html');
-    </script>
-
     <div class="app-container">
         <aside class="sidebar">
             <div class="sidebar-header">
+                <img src="./assets/images/logo.png" alt="" class="sidebar-logo">
                 <h2>Menu</h2>
             </div>
-            <nav class="sidebar-nav">
+            <nav class="sidebar-nav" aria-label="Views and lists">
                 <div class="nav-section">
                     <p class="nav-title">TASKS</p>
                     <ul id="main-nav-links">
                         <li>
                             <a href="#" class="nav-link active" data-view-type="view" data-view-id="today">
-                                <svg xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 -960 960 960" width="24"><path d="M220-80q-24 0-42-18t-18-42v-680q0-24 18-42t42-18h520q24 0 42 18t18 42v680q0 24-18 42t-42 18H220Zm0-80h520v-680H220v680Zm0 0v-680 680Zm260-440q-17 0-28.5-11.5T440-640q0-17 11.5-28.5T480-680q17 0 28.5 11.5T520-640q0 17-11.5 28.5T480-520Zm-160 0q-17 0-28.5-11.5T280-640q0-17 11.5-28.5T320-680q17 0 28.5 11.5T360-640q0 17-11.5 28.5T320-520Zm320 0q-17 0-28.5-11.5T600-640q0-17 11.5-28.5T640-680q17 0 28.5 11.5T680-640q0 17-11.5 28.5T640-520ZM480-360q-17 0-28.5-11.5T440-400q0-17 11.5-28.5T480-440q17 0 28.5 11.5T520-400q0 17-11.5 28.5T480-360Zm-160 0q-17 0-28.5-11.5T280-400q0-17 11.5-28.5T320-440q17 0 28.5 11.5T360-400q0 17-11.5 28.5T320-360Zm320 0q-17 0-28.5-11.5T600-400q0-17 11.5-28.5T640-440q17 0 28.5 11.5T680-400q0 17-11.5 28.5T640-360ZM480-200q-17 0-28.5-11.5T440-240q0-17 11.5-28.5T480-280q17 0 28.5 11.5T520-240q0 17-11.5 28.5T480-200Z"/></svg>
+                                <svg xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 -960 960 960" width="24" aria-hidden="true"><path d="M220-80q-24 0-42-18t-18-42v-680q0-24 18-42t42-18h520q24 0 42 18t18 42v680q0 24-18 42t-42 18H220Zm0-80h520v-680H220v680Zm0 0v-680 680Zm260-440q-17 0-28.5-11.5T440-640q0-17 11.5-28.5T480-680q17 0 28.5 11.5T520-640q0 17-11.5 28.5T480-520Zm-160 0q-17 0-28.5-11.5T280-640q0-17 11.5-28.5T320-680q17 0 28.5 11.5T360-640q0 17-11.5 28.5T320-520Zm320 0q-17 0-28.5-11.5T600-640q0-17 11.5-28.5T640-680q17 0 28.5 11.5T680-640q0 17-11.5 28.5T640-520ZM480-360q-17 0-28.5-11.5T440-400q0-17 11.5-28.5T480-440q17 0 28.5 11.5T520-400q0 17-11.5 28.5T480-360Zm-160 0q-17 0-28.5-11.5T280-400q0-17 11.5-28.5T320-440q17 0 28.5 11.5T360-400q0 17-11.5 28.5T320-360Zm320 0q-17 0-28.5-11.5T600-400q0-17 11.5-28.5T640-440q17 0 28.5 11.5T680-400q0 17-11.5 28.5T640-360ZM480-200q-17 0-28.5-11.5T440-240q0-17 11.5-28.5T480-280q17 0 28.5 11.5T520-240q0 17-11.5 28.5T480-200Z"/></svg>
                                 <span class="nav-text">Today</span>
-                                <span class="nav-count">0</span>
+                                <span class="nav-count" data-count="view:today">0</span>
                             </a>
                         </li>
                         <li>
                             <a href="#" class="nav-link" data-view-type="view" data-view-id="upcoming">
-                                <svg xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 -960 960 960" width="24"><path d="M480-80 200-360l56-56 224 224 224-224 56 56L480-80Z"/></svg>
+                                <svg xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 -960 960 960" width="24" aria-hidden="true"><path d="M480-80 200-360l56-56 224 224 224-224 56 56L480-80Z"/></svg>
                                 <span class="nav-text">Upcoming</span>
-                                <span class="nav-count">0</span>
+                                <span class="nav-count" data-count="view:upcoming">0</span>
                             </a>
                         </li>
                     </ul>
@@ -48,7 +44,7 @@
                 <div class="nav-section">
                     <p class="nav-title">LISTS</p>
                     <ul id="lists-container"></ul>
-                    <button class="add-new-button" id="add-list-btn">+ Add New List</button>
+                    <button type="button" class="add-new-button" id="add-list-btn">+ Add New List</button>
                 </div>
             </nav>
             <div class="sidebar-footer">
@@ -60,51 +56,58 @@
         <main class="main-content">
             <header class="main-header">
                 <h1 id="view-title">Today</h1>
-                <span id="task-count-badge" class="task-count-badge">0</span>
+                <span id="task-count-badge" class="task-count-badge" aria-label="Open tasks in this view">0</span>
             </header>
+
             <div class="task-area">
-                <ul id="todo-list" class="todo-list-container">
-                    <li class="add-task-toggle">
-                        <button id="add-task-toggle-btn">+ Add New Task</button>
-                    </li>
-                    <li id="add-task-form-li" class="add-task-form-container" style="display: none;">
-                        <div class="add-task-wrapper">
-                            <input type="text" id="todo-input" placeholder="Task name..." autocomplete="off">
-                            <button type="button" id="cancel-add-task-btn" class="add-task-action-btn cancel" title="Cancel">
-                                <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px"><path d="M0 0h24v24H0V0z" fill="none"/><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41z"/></svg>
-                            </button>
-                            <button id="add-task-btn" class="add-task-action-btn confirm" title="Add Task">
-                                <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px"><path d="M0 0h24v24H0V0z" fill="none"/><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/></svg>
-                            </button>
-                        </div>
-                    </li>
-                </ul>
+                <ul id="todo-list" class="todo-list-container" aria-label="Tasks"></ul>
+                <p id="empty-state" class="empty-state" hidden></p>
+
+                <div class="add-task">
+                    <button type="button" id="add-task-toggle-btn">
+                        <span aria-hidden="true">+</span> Add New Task
+                    </button>
+
+                    <form id="add-task-form" class="add-task-form-container" hidden>
+                        <label class="sr-only" for="todo-input">Task name</label>
+                        <input type="text" id="todo-input" name="task" placeholder="Task name..." autocomplete="off" maxlength="255">
+                        <button type="button" id="cancel-add-task-btn" class="add-task-action-btn cancel" title="Cancel">
+                            <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" aria-hidden="true"><path d="M0 0h24v24H0V0z" fill="none"/><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41z"/></svg>
+                        </button>
+                        <button type="submit" id="add-task-btn" class="add-task-action-btn confirm" title="Add task">
+                            <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" aria-hidden="true"><path d="M0 0h24v24H0V0z" fill="none"/><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/></svg>
+                        </button>
+                    </form>
+                </div>
             </div>
         </main>
 
-        <aside id="task-details-panel" class="details-panel">
-             <div class="panel-header">
-                 <h3 class="panel-title">Task details</h3>
-                <button id="close-panel-btn" class="icon-button">&times;</button>
+        <aside id="task-details-panel" class="details-panel" aria-label="Task details" aria-hidden="true">
+            <div class="panel-header">
+                <h3 class="panel-title">Task details</h3>
+                <button type="button" id="close-panel-btn" class="icon-button" title="Close">&times;</button>
             </div>
             <div class="panel-content">
                 <div class="form-group">
+                    <label class="sr-only" for="details-task-name">Task name</label>
                     <div class="panel-input-wrapper">
-                        <input type="text" id="details-task-name" class="panel-input-title" placeholder="Task Name" autocomplete="off">
-                        <svg class="rename-icon" xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 -960 960 960" width="24"><path d="M200-200h57l391-391-57-57-391 391v57Zm-80 80v-170l528-528q12-12 27-18t31-6q16 0 31 6t26 18l57 57q12 11 18 26t6 31q0 16-6 31t-18 27L290-120H120Zm640-640-57-57 57 57ZM200-200Zm360-360Z"/></svg>
+                        <input type="text" id="details-task-name" class="panel-input-title" placeholder="Task Name" autocomplete="off" maxlength="255">
+                        <svg class="rename-icon" xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 -960 960 960" width="24" aria-hidden="true"><path d="M200-200h57l391-391-57-57-391 391v57Zm-80 80v-170l528-528q12-12 27-18t31-6q16 0 31 6t26 18l57 57q12 11 18 26t6 31q0 16-6 31t-18 27L290-120H120Zm640-640-57-57 57 57ZM200-200Zm360-360Z"/></svg>
                     </div>
                 </div>
+                <p id="details-error" class="field-error" role="alert" hidden></p>
                 <div class="form-group">
-                    <textarea id="details-task-desc" class="panel-textarea" placeholder="Description"></textarea>
+                    <label class="sr-only" for="details-task-desc">Description</label>
+                    <textarea id="details-task-desc" class="panel-textarea" placeholder="Description" maxlength="5000"></textarea>
                 </div>
 
                 <div class="panel-meta-grid">
                     <div class="meta-item">
-                        <label>List</label>
+                        <label for="details-list-select">List</label>
                         <select id="details-list-select" class="panel-select"></select>
                     </div>
                     <div class="meta-item">
-                        <label>Due date</label>
+                        <label for="due-date-select">Due date</label>
                         <div class="due-date-wrapper">
                             <select id="due-date-select" class="panel-select">
                                 <option value="no_date">No Date</option>
@@ -112,29 +115,37 @@
                                 <option value="tomorrow">Tomorrow</option>
                                 <option value="choose">Choose a date</option>
                             </select>
-                            <input type="date" id="details-due-date" class="panel-input" style="display: none;">
+                            <input type="date" id="details-due-date" class="panel-input" hidden>
                         </div>
                     </div>
                 </div>
             </div>
             <div class="panel-footer">
-                <button id="delete-task-btn" class="panel-button danger">Delete Task</button>
-                <button id="save-changes-btn" class="panel-button primary">Save Changes</button>
+                <button type="button" id="delete-task-btn" class="panel-button danger">Delete Task</button>
+                <button type="button" id="save-changes-btn" class="panel-button primary">Save Changes</button>
             </div>
         </aside>
     </div>
-    
-    <div id="add-list-modal" class="modal-overlay">
-        <div class="modal-content">
-            <h3>Create New List</h3>
-            <input type="text" id="new-list-name-input" class="modal-input" placeholder="e.g. Work, Groceries...">
+
+    <div id="add-list-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="add-list-title" aria-hidden="true">
+        <form class="modal-content" id="add-list-form">
+            <h3 id="add-list-title">Create New List</h3>
+            <label class="sr-only" for="new-list-name-input">List name</label>
+            <input type="text" id="new-list-name-input" name="name" class="modal-input" placeholder="e.g. Work, Groceries..." autocomplete="off" maxlength="100">
+            <p id="new-list-error" class="field-error" role="alert" hidden></p>
             <div class="modal-actions">
-                <button id="cancel-new-list-btn" class="modal-button secondary">Cancel</button>
-                <button id="save-new-list-btn" class="modal-button primary">Create List</button>
+                <button type="button" id="cancel-new-list-btn" class="modal-button secondary">Cancel</button>
+                <button type="submit" id="save-new-list-btn" class="modal-button primary">Create List</button>
             </div>
-        </div>
+        </form>
     </div>
 
+    <noscript>
+        <p class="noscript-note">TickDone needs JavaScript enabled to manage your tasks.</p>
+    </noscript>
+
+    <script src="./assets/js/core.js" defer></script>
+    <script src="./assets/js/forms.js" defer></script>
     <script src="./assets/js/app.js" defer></script>
 </body>
 </html>

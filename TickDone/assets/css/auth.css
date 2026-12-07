@@ -155,8 +155,23 @@ body {
     color: var(--accent-color);
     text-decoration: none;
     font-weight: 600;
+    white-space: nowrap;
 }
 .auth-switch a:hover { text-decoration: underline; }
+
+.auth-hint {
+    text-align: left;
+    color: var(--secondary-color);
+    font-size: 0.8rem;
+    line-height: 1.5;
+}
+
+.auth-hint a {
+    color: var(--accent-color);
+    text-decoration: none;
+}
+
+.auth-hint a:hover { text-decoration: underline; }
 
 #form-message { 
     text-align: center; 
@@ -213,6 +228,20 @@ body {
     width: 100%;
 }
 
+/* Short explanatory copy under the page title or a field */
+.auth-lead {
+    color: var(--secondary-color);
+    font-size: 0.95rem;
+    line-height: 1.6;
+}
+
+.field-hint {
+    color: var(--secondary-color);
+    font-size: 0.75rem;
+    line-height: 1.4;
+    margin-top: 6px;
+}
+
 .validation-message {
     font-size: 0.8rem;
     color: #ff5555;
@@ -240,5 +269,32 @@ body {
         margin: 0;
         min-height: 100vh;
         border-radius: 0;
+    }
+}
+
+/* Phones: the form owns the whole screen, so drop the page padding too. */
+@media (max-width: 480px) {
+    body {
+        padding: 0;
+    }
+
+    .auth-container {
+        min-height: 100vh;
+        min-height: 100dvh;
+        border-radius: 0;
+        box-shadow: none;
+    }
+
+    .auth-panel-right {
+        padding: 28px 18px;
+        align-items: flex-start;
+    }
+
+    .auth-wrapper {
+        width: 100%;
+    }
+
+    .auth-wrapper h1 {
+        font-size: 1.5rem;
     }
 }

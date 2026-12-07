@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Finish setting up your TickDone profile.">
     <title>Complete Your Profile - TickDone</title>
     <link rel="icon" type="image/png" href="./assets/images/logo.png">
     <link rel="stylesheet" href="./assets/css/global.css">
@@ -10,42 +11,45 @@
 </head>
 <body>
     <div class="auth-container">
-        <!-- Left Panel for Decoration -->
         <div class="auth-panel-left">
-            <img src="./assets/images/logo.png" alt="TickDone Logo">
+            <img src="./assets/images/logo.png" alt="">
             <h2>TickDone</h2>
             <p>Focus, Organize, Achieve.</p>
         </div>
 
-        <!-- Right Panel for the Form -->
         <div class="auth-panel-right">
             <div class="auth-wrapper">
                 <h1>One Last Step...</h1>
-                <form id="profile-form" class="auth-form">
+                <form id="profile-form" class="auth-form" novalidate>
                     <div class="input-group">
-                        <input type="text" id="first-name" class="auth-input" placeholder="First Name" autocomplete="given-name" required>
+                        <label class="sr-only" for="firstName">First name</label>
+                        <input type="text" id="firstName" name="firstName" class="auth-input" placeholder="First Name" autocomplete="given-name" data-validate="name" required>
                         <span class="validation-message"></span>
                     </div>
                     <div class="input-group">
-                        <!-- "required" attribute removed to make it optional -->
-                        <input type="text" id="last-name" class="auth-input" placeholder="Last Name (Optional)" autocomplete="family-name">
+                        <label class="sr-only" for="lastName">Last name (optional)</label>
+                        <input type="text" id="lastName" name="lastName" class="auth-input" placeholder="Last Name (optional)" autocomplete="family-name" data-validate="optional-name" data-optional="true">
                         <span class="validation-message"></span>
                     </div>
                     <div class="input-group">
-                        <input type="date" id="dob" class="auth-input" placeholder="Date of Birth" required>
+                        <label class="sr-only" for="dob">Date of birth</label>
+                        <input type="date" id="dob" name="dob" class="auth-input" autocomplete="bday" data-validate="dob" required>
                         <span class="validation-message"></span>
+                        <p class="field-hint">Used only to personalise your profile.</p>
                     </div>
+
                     <button type="submit" class="auth-button">
                         <span class="button-text">Finish Setup</span>
                         <div class="loader"></div>
                     </button>
-                    <p id="form-message"></p>
+                    <p id="form-message" role="status" aria-live="polite"></p>
                 </form>
             </div>
         </div>
     </div>
 
-    <!-- This script is specific to this page -->
-    <script src="./assets/js/profile.js"></script> 
+    <script src="./assets/js/core.js"></script>
+    <script src="./assets/js/forms.js"></script>
+    <script src="./assets/js/profile.js"></script>
 </body>
 </html>

@@ -1,48 +1,52 @@
-// TickDone-Todo-List-Manager/TickDone/assets/js/profile-view.js
-document.addEventListener('DOMContentLoaded', () => {
-    // --- DOM Element Selectors ---
-    const usernameEl = document.getElementById('username');
-    const emailEl = document.getElementById('email');
-    const firstNameEl = document.getElementById('first-name'); // Changed from fullNameEl
-    const lastNameEl = document.getElementById('last-name');   // New element
-    const ageEl = document.getElementById('age');
-    const joiningDateEl = document.getElementById('joining-date');
+/**
+ * Read-only account page.
+ */
+(function () {
+    'use strict';
 
-    // --- API Fetch Function ---
-    async function fetchProfileData() {
+    const TD = window.TD;
+
+    document.addEventListener('DOMContentLoaded', async function () {
+        if (!document.getElementById('username')) {
+            return;
+        }
+
         try {
-            const response = await fetch('api/get_profile.php');
+            await TD.requireSession({ allowIncomplete: true });
+        } catch (error) {
+            return; // redirected
+        }
 
-            if (!response.ok) {
-                if (response.status === 401) window.location.href = 'login.html';
-                throw new Error('Failed to fetch profile data.');
+        try {
+            const profile = await TD.api('api/get_profile.php');
+
+            setText('username', profile.username);
+            setText('email', profile.email);
+            setText('first-name', profile.first_name || 'Not set');
+            setText('last-name', profile.last_name || 'Not set');
+            setText('age', profile.age === null ? 'Not set' : profile.age + ' years');
+            setText('joining-date', profile.joining_date);
+
+            document.querySelector('.profile-details-card').removeAttribute('aria-busy');
+        } catch (error) {
+            if (error.status === 401) {
+                TD.redirect('login.html');
+                return;
             }
 
-            const data = await response.json();
-            updateProfileUI(data);
+            document.querySelectorAll('.detail-item p').forEach(function (element) {
+                element.textContent = '—';
+            });
 
-        } catch (error) {
-            console.error('Error fetching profile:', error);
+            TD.toast(error.message, 'error');
+        }
+    });
+
+    function setText(id, value) {
+        const element = document.getElementById(id);
+
+        if (element) {
+            element.textContent = value === null || value === undefined ? 'Not set' : String(value);
         }
     }
-
-    // --- UI Update Function ---
-    function updateProfileUI(data) {
-    usernameEl.textContent = data.username || 'N/A';
-    emailEl.textContent = data.email || 'N/A';
-    firstNameEl.textContent = data.first_name || 'Not Set';
-    
-    // Conditionally display the last name
-    if (data.last_name && data.last_name !== 'Not Set') {
-        lastNameEl.textContent = ' ' + data.last_name;
-    } else {
-        lastNameEl.textContent = '';
-    }
-    
-    ageEl.textContent = data.age || 'Not Set';
-    joiningDateEl.textContent = data.joining_date || 'N/A';
-}
-
-    // --- Initial Load ---
-    fetchProfileData();
-});
+})();

@@ -1,191 +1,245 @@
-document.addEventListener('DOMContentLoaded', () => {
-    // --- Form Selections ---
-    const loginForm = document.getElementById('login-form');
-    const signupForm = document.getElementById('signup-form');
-    const forgotForm = document.getElementById('forgot-form');
-    const resetForm = document.getElementById('reset-form');
-    const messageEl = document.getElementById('form-message');
+/**
+ * Sign in, sign up, forgot password and reset password pages.
+ *
+ * One file drives four pages; each block only runs when its form exists.
+ */
+(function () {
+    'use strict';
 
-    // --- Password Toggle Logic ---
-    const passwordToggles = document.querySelectorAll('.password-toggle');
-    passwordToggles.forEach(toggle => {
-        toggle.addEventListener('click', () => {
-            const passwordInput = toggle.previousElementSibling;
-            if (passwordInput.type === 'password') {
-                passwordInput.type = 'text';
-            } else {
-                passwordInput.type = 'password';
-            }
-        });
+    const TD = window.TD;
+    const DEBUG_VERIFY_KEY = 'tickdone.debugVerify';
+    const SIGNUP_EMAIL_KEY = 'tickdone.signupEmail';
+
+    document.addEventListener('DOMContentLoaded', function () {
+        setupPasswordToggles();
+
+        const loginForm = document.getElementById('login-form');
+        const signupForm = document.getElementById('signup-form');
+        const forgotForm = document.getElementById('forgot-form');
+        const resetForm = document.getElementById('reset-form');
+
+        if (loginForm) {
+            setupLogin(loginForm);
+        }
+        if (signupForm) {
+            setupSignup(signupForm);
+        }
+        if (forgotForm) {
+            setupForgotPassword(forgotForm);
+        }
+        if (resetForm) {
+            setupResetPassword(resetForm);
+        }
     });
 
-    // --- Live Validation Logic ---
-    const validateField = (field, regex, message) => {
-        const value = field.value;
-        // Adjust selector to find the validation message within its group
-        const messageContainer = field.closest('.input-group').querySelector('.validation-message');
-        if (!messageContainer) return true;
+    /* ---------------------------------------------------------------------
+     * Password visibility
+     * ------------------------------------------------------------------ */
 
-        if (!regex.test(value)) {
-            messageContainer.textContent = message;
-            return false;
-        }
-        messageContainer.textContent = '';
-        return true;
-    };
+    function setupPasswordToggles() {
+        document.querySelectorAll('.password-toggle').forEach(function (toggle) {
+            toggle.addEventListener('click', function () {
+                const wrapper = toggle.closest('.password-wrapper');
+                const input = wrapper ? wrapper.querySelector('input') : null;
 
-    if (signupForm) {
-        const username = signupForm.querySelector('#username');
-        const email = signupForm.querySelector('#email');
-        const password = signupForm.querySelector('#password');
-
-        username.addEventListener('input', () => validateField(username, /^[a-zA-Z0-9_-]{3,20}$/, 'Username must be 3-20 valid characters.'));
-        email.addEventListener('input', () => validateField(email, /^[^\s@]+@[^\s@]+\.[^\s@]+$/, 'Please enter a valid email address.'));
-        password.addEventListener('input', () => validateField(password, /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).{8,}$/, 'Min 8 chars, with uppercase, number & symbol.'));
-    }
-
-    // --- Form Submission Logic ---
-    const setLoading = (form, isLoading) => {
-        const button = form.querySelector('.auth-button');
-        if (button) {
-            button.disabled = isLoading;
-            button.classList.toggle('loading', isLoading);
-        }
-    };
-
-    if (loginForm) {
-        loginForm.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            setLoading(loginForm, true);
-            const username = loginForm.querySelector('#username').value;
-            const password = loginForm.querySelector('#password').value;
-            try {
-                const response = await fetch('api/login.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }) });
-                const result = await response.json();
-                if (response.ok) {
-                    messageEl.textContent = 'Login successful! Redirecting...';
-                    messageEl.className = 'success';
-                    window.location.href = 'app.html';
-                } else {
-                    messageEl.textContent = result.error; messageEl.className = 'error';
+                if (!input) {
+                    return;
                 }
-            } catch (error) { messageEl.textContent = 'Server error.'; messageEl.className = 'error'; }
-            finally { setLoading(loginForm, false); }
+
+                const show = input.type === 'password';
+                input.type = show ? 'text' : 'password';
+                toggle.setAttribute('aria-pressed', show ? 'true' : 'false');
+                toggle.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+                input.focus();
+            });
         });
     }
 
-    if (signupForm) {
-        signupForm.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            setLoading(signupForm, true);
-            const username = signupForm.querySelector('#username').value;
-            const email = signupForm.querySelector('#email').value;
-            const password = signupForm.querySelector('#password').value;
-            try {
-                const response = await fetch('api/signup.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, email, password }) });
-                const result = await response.json();
-                if (response.ok) {
-                    // Redirect to the new verification page on success
-                    window.location.href = 'verify_email.html';
-                } else {
-                    messageEl.textContent = result.error; 
-                    messageEl.className = 'error';
-                }
-            } catch (error) { messageEl.textContent = 'Server error.'; messageEl.className = 'error'; }
-            finally { setLoading(signupForm, false); }
-        });
-    }
-    
-    if (forgotForm) {
-        const emailField = forgotForm.querySelector('#email');
-        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    /* ---------------------------------------------------------------------
+     * Sign in
+     * ------------------------------------------------------------------ */
 
-        emailField.addEventListener('input', () => {
-            validateField(emailField, emailRegex, 'Please enter a valid email address.');
-        });
+    function setupLogin(form) {
+        TD.setupForm(form, async function (context) {
+            const result = await TD.api('api/login.php', {
+                method: 'POST',
+                body: {
+                    username: form.elements.username.value.trim(),
+                    password: form.elements.password.value,
+                },
+            });
 
-        forgotForm.addEventListener('submit', async (e) => {
-            e.preventDefault();
-
-            if (!validateField(emailField, emailRegex, 'Please enter a valid email address.')) {
-                return;
-            }
-
-            setLoading(forgotForm, true);
-            const email = emailField.value;
-            try {
-                const response = await fetch('api/forgot_password.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
-                const result = await response.json();
-                messageEl.textContent = result.success || result.error;
-                messageEl.className = response.ok ? 'success' : 'error';
-            } catch (error) { messageEl.textContent = 'Server error.'; messageEl.className = 'error'; }
-            finally { setLoading(forgotForm, false); }
+            context.show('Signed in. Taking you to your tasks...', 'success');
+            window.location.href = result.redirect || 'app.html';
         });
     }
 
-    if (resetForm) {
-        const passwordField = resetForm.querySelector('#password');
-        const confirmPasswordField = resetForm.querySelector('#confirm-password');
-        const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).{8,}$/;
-        const passwordMessage = 'Min 8 chars, with uppercase, number & symbol.';
+    /* ---------------------------------------------------------------------
+     * Sign up
+     * ------------------------------------------------------------------ */
 
-        const validateConfirmPassword = () => {
-            const messageContainer = confirmPasswordField.closest('.input-group').querySelector('.validation-message');
-            if (passwordField.value !== confirmPasswordField.value) {
-                messageContainer.textContent = 'Passwords do not match.';
-                return false;
-            }
-            messageContainer.textContent = '';
-            return true;
-        };
-        
-        passwordField.addEventListener('input', () => {
-            validateField(passwordField, passwordRegex, passwordMessage);
-            if (confirmPasswordField.value) {
-                validateConfirmPassword();
+    function setupSignup(form) {
+        const password = form.elements.password;
+        const confirmation = form.elements['confirm-password'];
+
+        function passwordsMatch() {
+            const matches = password.value === confirmation.value;
+
+            TD.validation.showError(confirmation, matches ? '' : 'Passwords do not match.');
+
+            return matches;
+        }
+
+        confirmation.addEventListener('input', passwordsMatch);
+        password.addEventListener('input', function () {
+            if (confirmation.value !== '') {
+                passwordsMatch();
             }
         });
 
-        confirmPasswordField.addEventListener('input', validateConfirmPassword);
+        TD.setupForm(form, async function () {
+            const email = form.elements.email.value.trim();
 
-        resetForm.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            
-            const isPasswordValid = validateField(passwordField, passwordRegex, passwordMessage);
-            const doPasswordsMatch = validateConfirmPassword();
-            
-            if (!isPasswordValid || !doPasswordsMatch) {
+            const result = await TD.api('api/signup.php', {
+                method: 'POST',
+                body: {
+                    username: form.elements.username.value.trim(),
+                    email: email,
+                    password: form.elements.password.value,
+                },
+            });
+
+            sessionStorage.setItem(SIGNUP_EMAIL_KEY, email);
+
+            if (result.debug_verification_url) {
+                sessionStorage.setItem(DEBUG_VERIFY_KEY, result.debug_verification_url);
+            } else {
+                sessionStorage.removeItem(DEBUG_VERIFY_KEY);
+            }
+
+            window.location.href = 'verify_email.html';
+        }, { beforeSubmit: passwordsMatch });
+    }
+
+    /* ---------------------------------------------------------------------
+     * Forgot password
+     * ------------------------------------------------------------------ */
+
+    function setupForgotPassword(form) {
+        TD.setupForm(form, async function (context) {
+            const result = await TD.api('api/forgot_password.php', {
+                method: 'POST',
+                body: { email: form.elements.email.value.trim() },
+            });
+
+            if (result.debug_reset_url) {
+                context.show(result.message, 'success');
+                showDebugLink(form, result.debug_reset_url);
                 return;
             }
 
-            const token = new URLSearchParams(window.location.search).get('token');
-            if (!token) {
-                messageEl.textContent = 'Invalid or missing reset token.';
-                messageEl.className = 'error';
-                return;
-            }
+            context.show(result.message, 'success');
+        });
+    }
 
-            setLoading(resetForm, true);
-            try {
-                const response = await fetch('api/reset_password.php', { 
-                    method: 'POST', 
-                    headers: { 'Content-Type': 'application/json' }, 
-                    body: JSON.stringify({ token, password: passwordField.value }) 
+    /* ---------------------------------------------------------------------
+     * Reset password
+     * ------------------------------------------------------------------ */
+
+    function setupResetPassword(form) {
+        const token = new URLSearchParams(window.location.search).get('token');
+        const passwordField = form.elements.password;
+        const confirmationField = form.elements['confirm-password'];
+        const confirmationGroup = confirmationField.closest('.input-group');
+
+        if (!token) {
+            renderFatalError(form, 'This reset link is incomplete. Please request a new one.');
+            return;
+        }
+
+        function checkMatch() {
+            const matches = passwordField.value === confirmationField.value;
+
+            TD.validation.showError(confirmationField, matches ? '' : 'Passwords do not match.');
+
+            return matches;
+        }
+
+        confirmationField.addEventListener('input', checkMatch);
+        passwordField.addEventListener('input', function () {
+            if (confirmationField.value !== '') {
+                checkMatch();
+            }
+        });
+
+        TD.setupForm(
+            form,
+            async function (context) {
+                const result = await TD.api('api/reset_password.php', {
+                    method: 'POST',
+                    body: { token: token, password: passwordField.value },
                 });
-                const result = await response.json();
-                if (response.ok) {
-                    messageEl.textContent = 'Password reset! Redirecting to login...';
-                    messageEl.className = 'success';
-                    setTimeout(() => { window.location.href = 'login.html'; }, 2000);
-                } else {
-                    messageEl.textContent = result.error; messageEl.className = 'error';
-                }
-            } catch (error) { 
-                messageEl.textContent = 'Server error.'; 
-                messageEl.className = 'error'; 
-            } finally { 
-                setLoading(resetForm, false); 
+
+                context.show(result.message + ' Redirecting to sign in...', 'success');
+                window.setTimeout(function () {
+                    window.location.href = 'login.html';
+                }, 1800);
+            },
+            {
+                beforeSubmit: function () {
+                    const matches = checkMatch();
+
+                    if (!matches && confirmationGroup) {
+                        confirmationField.focus();
+                    }
+
+                    return matches;
+                },
             }
+        );
+    }
+
+    /* ---------------------------------------------------------------------
+     * Helpers
+     * ------------------------------------------------------------------ */
+
+    function renderFatalError(form, message) {
+        const container = document.getElementById('form-message');
+
+        if (container) {
+            container.textContent = message;
+            container.className = 'error';
+        }
+
+        form.querySelectorAll('input, button').forEach(function (control) {
+            control.disabled = true;
         });
     }
-});
+
+    /**
+     * Development convenience: when SMTP is not configured the API returns the
+     * link it would have mailed, so the flow stays testable on XAMPP.
+     */
+    function showDebugLink(form, url) {
+        const existing = document.getElementById('debug-link');
+
+        if (existing) {
+            const link = existing.querySelector('a');
+
+            if (link) {
+                link.href = url;
+            }
+
+            return;
+        }
+
+        const note = TD.h(
+            'p',
+            { id: 'debug-link', class: 'debug-link' },
+            'Mail is disabled, use this link: ',
+            TD.h('a', { href: url }, 'open reset link')
+        );
+
+        form.after(note);
+    }
+})();

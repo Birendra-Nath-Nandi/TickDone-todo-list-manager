@@ -1,6 +1,7 @@
-/* General App Layout */
+/* ---------------------------------------------------------------------------
+   Dashboard layout
+   --------------------------------------------------------------------------- */
 body {
-    display: block;
     overflow: hidden;
 }
 
@@ -12,9 +13,10 @@ body {
     overflow: hidden;
 }
 
-/* --- Main Content & Task Styles --- */
+/* --- Main column --------------------------------------------------------- */
 .main-content {
     flex-grow: 1;
+    min-width: 0;
     padding: 30px 40px;
     display: flex;
     flex-direction: column;
@@ -48,18 +50,20 @@ body {
 .task-area {
     flex-grow: 1;
     overflow-y: auto;
-    list-style: none;
-    padding: 0;
-    margin: 0;
+    padding: 0 4px 24px 0;
+    scrollbar-width: thin;
+    scrollbar-color: var(--secondary-color) transparent;
 }
 
 .todo-list-container {
     list-style: none;
     padding: 0;
+    margin: 0;
 }
 
-.add-task-toggle {
-    list-style: none;
+/* --- Add task ------------------------------------------------------------ */
+.add-task {
+    margin-top: 6px;
 }
 
 #add-task-toggle-btn {
@@ -70,6 +74,7 @@ body {
     padding: 15px;
     text-align: left;
     font: inherit;
+    font-size: 1rem;
     cursor: pointer;
     border-radius: 10px;
     transition: background-color 200ms ease, color 200ms ease;
@@ -84,39 +89,36 @@ body {
 }
 
 .add-task-form-container {
+    display: flex;
+    align-items: center;
+    gap: 10px;
     padding: 5px;
     background-color: var(--primary-color);
     border-radius: 10px;
     margin-bottom: 10px;
 }
 
-.add-task-wrapper {
-    display: flex;
-    gap: 10px;
-    align-items: center;
-    padding-right: 15px;
-}
-
 #todo-input {
     flex-grow: 1;
+    min-width: 0;
     background: none;
     border: none;
     color: var(--text-color);
     font: inherit;
     font-size: 1rem;
     outline: none;
-    padding: 10px;
+    padding: 10px 15px;
 }
 
-/* --- Styles for Icon Buttons --- */
+/* --- Round icon buttons -------------------------------------------------- */
 .add-task-action-btn {
     background: var(--background);
     border: 1px solid var(--secondary-color);
     color: var(--secondary-color);
-    border-radius: 50%; /* Make it a circle */
+    border-radius: 50%;
     width: 38px;
     height: 38px;
-    flex-shrink: 0; /* Prevent shrinking */
+    flex-shrink: 0;
     cursor: pointer;
     display: flex;
     align-items: center;
@@ -137,7 +139,6 @@ body {
     fill: var(--text-color);
 }
 
-/* Confirm (Tick) Button */
 .add-task-action-btn.confirm {
     background-color: var(--accent-color);
     border-color: var(--accent-color);
@@ -151,16 +152,15 @@ body {
     opacity: 0.9;
 }
 
-/* Cancel (Cross) Button Hover Effect */
 .add-task-action-btn.cancel:hover {
-    border-color: #ff6b6b;
+    border-color: var(--red-hover);
 }
 
 .add-task-action-btn.cancel:hover svg {
-    fill: #ff6b6b;
+    fill: var(--red-hover);
 }
 
-
+/* --- Task rows ----------------------------------------------------------- */
 .todo {
     margin-bottom: 2px;
     border-bottom: 1px solid var(--primary-color);
@@ -179,65 +179,194 @@ body {
     background-color: var(--secondary-color);
 }
 
-/* FIX: Ensure text is visible when a completed task is selected */
-.todo.selected input[type="checkbox"]:checked~.todo-content .todo-text {
-    color: var(--text-color);
+/* The real checkbox stays focusable for keyboards and screen readers, but the
+   visible box is drawn by .custom-checkbox. */
+.todo input[type="checkbox"] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    margin: 0;
+    pointer-events: none;
+}
+
+.todo input[type="checkbox"]:focus-visible ~ .todo-content .custom-checkbox {
+    outline: 2px solid var(--accent-color);
+    outline-offset: 3px;
 }
 
 .todo-content {
+    flex-grow: 1;
+    min-width: 0;
     display: flex;
     align-items: center;
-    flex-grow: 1;
-    padding: 8px 10px;
-}
-
-.todo .todo-text {
-    flex-grow: 1;
-    user-select: none;
-    margin-left: 15px;
-    font-size: 1rem;
+    padding: 15px 10px;
+    gap: 12px;
 }
 
 .custom-checkbox {
-    border: 2px solid var(--accent-color);
-    border-radius: 50%;
-    min-height: 20px;
-    min-width: 20px;
-    display: flex;
-    justify-content: center;
-    align-items: center;
+    position: relative;
+    width: 24px;
+    height: 24px;
     flex-shrink: 0;
-    transition: 200ms ease;
+    border: 1px solid var(--secondary-color);
+    border-radius: 50%;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 200ms ease, border-color 200ms ease;
 }
 
-input[type="checkbox"] {
-    display: none;
+.custom-checkbox:hover {
+    border-color: var(--accent-color);
 }
 
-input[type="checkbox"]:checked~.todo-content .todo-text {
-    text-decoration: line-through;
-    color: var(--secondary-color);
+.custom-checkbox svg {
+    width: 16px;
+    height: 16px;
+    fill: transparent;
+    transition: fill 200ms ease;
 }
 
-input[type="checkbox"]:checked~.todo-content .custom-checkbox {
+.todo input[type="checkbox"]:checked ~ .todo-content .custom-checkbox {
     background-color: var(--accent-color);
+    border-color: var(--accent-color);
 }
 
-input[type="checkbox"]:checked~.todo-content .custom-checkbox svg {
-    fill: var(--primary-color);
+.todo input[type="checkbox"]:checked ~ .todo-content .custom-checkbox svg {
+    fill: var(--background);
+}
+
+.todo-text {
+    flex-grow: 1;
+    min-width: 0;
+    font-size: 1rem;
+    color: var(--text-color);
+    overflow-wrap: anywhere;
+    transition: color 200ms ease, text-decoration-color 200ms ease;
+}
+
+.todo input[type="checkbox"]:checked ~ .todo-content .todo-text {
+    color: var(--secondary-color);
+    text-decoration: line-through;
 }
 
 .due-date-text {
+    flex-shrink: 0;
     font-size: 0.8rem;
     color: var(--secondary-color);
-    padding: 0 15px;
+    white-space: nowrap;
+}
+
+.due-date-text.is-overdue {
+    color: var(--red-hover);
+    font-weight: 600;
 }
 
 .task-chevron {
-    fill: var(--secondary-color);
-    width: 24px;
-    height: 24px;
-    margin-left: auto;
-    margin-right: 10px;
     flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    margin-right: 8px;
+    padding: 0;
+    border: none;
+    background: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0.55;
+    transition: opacity 200ms ease;
+}
+
+.task-chevron svg {
+    width: 20px;
+    height: 20px;
+    fill: var(--secondary-color);
+}
+
+.task-chevron:hover {
+    opacity: 1;
+}
+
+/* --- Empty, loading and drag states -------------------------------------- */
+.empty-state {
+    color: var(--secondary-color);
+    font-size: 0.95rem;
+    padding: 24px 15px;
+}
+
+.loading-error {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+    padding: 60px 20px;
+    text-align: center;
+    color: var(--secondary-color);
+}
+
+.todo-ghost {
+    opacity: 0.4;
+    background-color: var(--primary-color);
+}
+
+.todo-chosen {
+    background-color: var(--primary-color);
+}
+
+/* --- Small screens ------------------------------------------------------- */
+@media (max-width: 900px) {
+    .main-content {
+        padding: 20px;
+    }
+
+    .main-header h1 {
+        font-size: 1.8rem;
+    }
+}
+
+/* Phones: stack the sidebar on top of the tasks and give the list the rest. */
+@media (max-width: 600px) {
+    .app-container {
+        flex-direction: column;
+        height: 100vh;
+        height: 100dvh;
+    }
+
+    .main-content {
+        padding: 16px;
+    }
+
+    .main-header {
+        margin-bottom: 14px;
+    }
+
+    .main-header h1 {
+        font-size: 1.6rem;
+    }
+
+    .task-count-badge {
+        font-size: 1.1rem;
+        padding: 2px 9px;
+    }
+
+    .task-area {
+        padding-right: 0;
+    }
+
+    .todo-content {
+        padding: 14px 10px;
+        gap: 10px;
+    }
+
+    /* The whole row opens the details panel on touch, so the arrow is noise. */
+    .task-chevron {
+        display: none;
+    }
+
+    .due-date-text {
+        font-size: 0.75rem;
+    }
 }

@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Confirm your TickDone email address.">
     <title>Verify Your Email - TickDone</title>
     <link rel="icon" type="image/png" href="./assets/images/logo.png">
     <link rel="stylesheet" href="./assets/css/global.css">
@@ -10,25 +11,39 @@
 </head>
 <body>
     <div class="auth-container">
-        <!-- Left Panel for Decoration -->
         <div class="auth-panel-left">
-            <img src="./assets/images/logo.png" alt="TickDone Logo">
+            <img src="./assets/images/logo.png" alt="">
             <h2>TickDone</h2>
             <p>Focus, Organize, Achieve.</p>
         </div>
 
-        <!-- Right Panel for the message -->
         <div class="auth-panel-right">
-            <div class="auth-wrapper" style="text-align: center;">
-                <h1 style="text-align: center;">Check Your Inbox</h1>
-                <p style="color: var(--secondary-color); font-size: 1.1rem; line-height: 1.6;">
-                    We've sent a verification link to your email address. Please click the link to complete your registration.
+            <div class="auth-wrapper">
+                <h1>Check Your Inbox</h1>
+                <p class="auth-lead">
+                    We've sent a verification link to your email address. Open it to activate your account,
+                    then come back and sign in.
                 </p>
-                <p class="auth-switch" style="text-align: center; margin-top: 20px;">
-                    <a href="login.html">Back to Sign In</a>
-                </p>
+                <p id="debug-note" class="debug-link" hidden></p>
+
+                <form id="resend-form" class="auth-form" novalidate>
+                    <div class="input-group">
+                        <label class="sr-only" for="email">Email address</label>
+                        <input type="email" id="email" name="email" class="auth-input" placeholder="Your Email Address" autocomplete="email" required>
+                    </div>
+                    <button type="submit" class="auth-button">
+                        <span class="button-text">Resend Email</span>
+                        <div class="loader"></div>
+                    </button>
+                    <p id="form-message" role="status" aria-live="polite"></p>
+                </form>
+
+                <p class="auth-switch"><a href="login.html">Back to Sign In</a></p>
             </div>
         </div>
     </div>
+
+    <script src="./assets/js/core.js"></script>
+    <script src="./assets/js/verify-email.js"></script>
 </body>
 </html>

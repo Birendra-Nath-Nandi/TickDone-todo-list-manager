@@ -1,45 +1,45 @@
 <?php
-// api/verify.php
-session_start();
-require 'db_config.php';
+/**
+ * GET /api/verify.php?token=...
+ * Verifies an email address, signs the user in and forwards them to the
+ * profile completion step.
+ */
 
-// Check if a token is provided in the URL
-if (isset($_GET['token'])) {
-    $verification_token = $_GET['token'];
+require __DIR__ . '/bootstrap.php';
+require_method('GET');
 
-    // Find the user with the matching verification token
-    $stmt = $conn->prepare("SELECT id FROM users WHERE verification_token = :token AND is_verified = 0");
-    $stmt->bindParam(':token', $verification_token);
-    $stmt->execute();
+$token = trim((string) ($_GET['token'] ?? ''));
 
-    if ($stmt->rowCount() > 0) {
-        // User found, let's verify them
-        $user = $stmt->fetch(PDO::FETCH_ASSOC);
-        $user_id = $user['id'];
-
-        // Update the user's status to verified and remove the token
-        $updateStmt = $conn->prepare("UPDATE users SET is_verified = 1, verification_token = NULL WHERE id = :id");
-        $updateStmt->bindParam(':id', $user_id);
-        
-        if ($updateStmt->execute()) {
-            // Automatically log the user in by setting their session
-            $_SESSION['user_id'] = $user_id;
-
-            // Redirect them to the final step: completing their profile
-            // NOTE: We will create this page in the next step.
-            header('Location: ../complete_profile.html');
-            exit();
-        } else {
-            echo "Error: Could not update your account. Please try again later.";
-        }
-
-    } else {
-        // No user found with this token, or they are already verified
-        echo "Invalid or expired verification link.";
-    }
-
-} else {
-    // No token provided
-    echo "No verification token found.";
+if ($token === '' || !preg_match('/^[a-f0-9]{64}$/', $token)) {
+    render_notice(
+        'Invalid link',
+        'This verification link is not valid. Request a new one to activate your account.',
+        root_url('verify_email.html'),
+        'Send a new link'
+    );
 }
-?>
+
+$stmt = $pdo->prepare('SELECT id, profile_completed FROM users WHERE verification_token = ? LIMIT 1');
+$stmt->execute([$token]);
+$user = $stmt->fetch();
+
+if ($user === false) {
+    render_notice(
+        'Link already used',
+        'This verification link has expired or was already used. If your account is verified you can sign in, otherwise request a fresh link.',
+        root_url('login.html'),
+        'Go to sign in'
+    );
+}
+
+$update = $pdo->prepare(
+    'UPDATE users SET is_verified = 1, verification_token = NULL WHERE id = ?'
+);
+$update->execute([(int) $user['id']]);
+
+sign_in((int) $user['id']);
+
+$destination = (bool) $user['profile_completed'] ? 'app.html' : 'complete_profile.html';
+
+header('Location: ' . root_url($destination), true, 302);
+exit;

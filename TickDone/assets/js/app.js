@@ -1,437 +1,914 @@
-document.addEventListener('DOMContentLoaded', () => {
-    // --- STATE MANAGEMENT ---
-    let state = {
-        todos: [],
+/**
+ * TickDone dashboard.
+ *
+ * Owns the sidebar, the task list and the details panel. All rendering goes
+ * through TD.h(), so task names are inserted as text and can never inject HTML.
+ */
+(function () {
+    'use strict';
+
+    const TD = window.TD;
+    const URL_TODOS = 'api/api.php?resource=todos';
+    const URL_LISTS = 'api/api.php?resource=lists';
+
+    const ICONS = {
+        check: '<svg fill="transparent" viewBox="0 -960 960 960" aria-hidden="true"><path d="M382-240 154-468l57-57 171 171 367-367 57 57-424 424Z"/></svg>',
+        chevron: '<svg xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 -960 960 960" width="24" aria-hidden="true"><path d="m321-80-57-57 240-240-240-240 57-57 297 297L321-80Z"/></svg>',
+        trash: '<svg xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 0 24 24" width="24" aria-hidden="true"><path d="M0 0h24v24H0V0z" fill="none"/><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM8 9h8v10H8V9zm7.5-5l-1-1h-5l-1 1H5v2h14V4h-3.5z"/></svg>',
+    };
+
+    const state = {
         lists: [],
-        currentView: { type: 'view', id: 'today' },
-        selectedTaskId: null,
+        todos: [],
+        view: { type: 'view', id: 'today' },
+        selectedId: null,
     };
 
-    // --- DOM SELECTORS ---
-    const viewTitle = document.getElementById('view-title');
-    const taskCountBadge = document.getElementById('task-count-badge');
-    const todoListUL = document.getElementById('todo-list');
-    const listsContainer = document.getElementById('lists-container');
-    const mainNavLinks = document.getElementById('main-nav-links');
-    const addTaskToggleBtn = document.getElementById('add-task-toggle-btn');
-    const addTaskFormLi = document.getElementById('add-task-form-li');
-    const todoInput = document.getElementById('todo-input');
-    // REMOVED: const dueDateInput = document.getElementById('due-date-input');
-    const addTaskBtn = document.getElementById('add-task-btn');
-    const cancelAddTaskBtn = document.getElementById('cancel-add-task-btn');
-    
-    // Details Panel Selectors
-    const detailsPanel = document.getElementById('task-details-panel');
-    const closePanelBtn = document.getElementById('close-panel-btn');
-    const detailsTaskName = document.getElementById('details-task-name');
-    const detailsTaskDesc = document.getElementById('details-task-desc');
-    const detailsListSelect = document.getElementById('details-list-select');
-    const dueDateSelect = document.getElementById('due-date-select');
-    const detailsDueDate = document.getElementById('details-due-date');
-    const saveChangesBtn = document.getElementById('save-changes-btn');
-    const deleteTaskBtn = document.getElementById('delete-task-btn');
+    let els = null;
+    let lastListId = null;
 
-    // Add List Modal Selectors
-    const addListModal = document.getElementById('add-list-modal');
-    const newListNameInput = document.getElementById('new-list-name-input');
-    const saveNewListBtn = document.getElementById('save-new-list-btn');
-    const cancelNewListBtn = document.getElementById('cancel-new-list-btn');
-    const addListBtn = document.getElementById('add-list-btn');
+    /* ---------------------------------------------------------------------
+     * Bootstrap
+     * ------------------------------------------------------------------ */
 
-    // --- API HELPER ---
-    const api = {
-        async getInitialData() {
-            const r = await fetch('api/api.php?resource=initial_data');
-            if (!r.ok) throw new Error('Could not load application data.');
-            return r.json();
-        },
-        async getTodoDetails(id) {
-            const r = await fetch(`api/api.php?resource=todos&id=${id}`);
-            return r.json();
-        },
-        async addTask(text, list_id, due_date) {
-            const r = await fetch('api/api.php?resource=todos', {
-                method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: 'create', text, list_id, due_date, description: '' })
-            });
-            return r.json();
-        },
-        async addList(name) {
-            const r = await fetch('api/api.php?resource=lists', {
-                method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: 'create', name })
-            });
-            return r.json();
-        },
-        async deleteList(id) {
-            await fetch('api/api.php?resource=lists', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: 'delete', id })
-            });
-        },
-        async updateStatus(id, completed) {
-            await fetch('api/api.php?resource=todos', {
-                method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: 'update_status', id, completed })
-            });
-        },
-        async updateDetails(details) {
-            await fetch('api/api.php?resource=todos', {
-                method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: 'update_details', ...details })
-            });
-        },
-        async deleteTask(id) {
-             await fetch('api/api.php?resource=todos', {
-                method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: 'delete', id })
-            });
-        },
-        async saveOrder(order) {
-            await fetch('api/api.php?resource=todos', {
-                method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: 'reorder', order })
-            });
+    document.addEventListener('DOMContentLoaded', function () {
+        if (!document.getElementById('todo-list')) {
+            return;
         }
-    };
 
-    // --- RENDER FUNCTIONS ---
-    function render() {
-        renderSidebarLists();
-        renderMainContent();
-        updateSidebarCounts();
+        TD.requireSession()
+            .then(start)
+            .catch(function () { /* redirected */ });
+    });
+
+    async function start() {
+        els = collectElements();
+        bindEvents();
+
+        try {
+            await reload();
+        } catch (error) {
+            showFatalError(error);
+        }
     }
 
-    function renderSidebarLists() {
-        listsContainer.innerHTML = '';
-        state.lists.forEach(list => {
-            const li = document.createElement('li');
-            li.innerHTML = `
-                <a href="#" class="nav-link" data-view-type="list" data-view-id="${list.id}">
-                    <span class="list-color-dot"></span>
-                    <span class="nav-text">${list.name}</span>
-                    <span class="nav-count">0</span>
-                </a>
-                <button class="delete-list-btn" data-list-id="${list.id}" title="Delete List">
-                    <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px">
-                        <path d="M0 0h24v24H0V0z" fill="none"/>
-                        <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM8 9h8v10H8V9zm7.5-5l-1-1h-5l-1 1H5v2h14V4h-3.5z"/>
-                    </svg>
-                </button>
-            `;
-            listsContainer.appendChild(li);
+    function collectElements() {
+        const byId = (id) => document.getElementById(id);
+
+        return {
+            sidebar: document.querySelector('.sidebar'),
+            mainNav: byId('main-nav-links'),
+            listsContainer: byId('lists-container'),
+            addListBtn: byId('add-list-btn'),
+            addListModal: byId('add-list-modal'),
+            newListNameInput: byId('new-list-name-input'),
+            saveNewListBtn: byId('save-new-list-btn'),
+            cancelNewListBtn: byId('cancel-new-list-btn'),
+            newListError: byId('new-list-error'),
+            viewTitle: byId('view-title'),
+            taskCountBadge: byId('task-count-badge'),
+            todoList: byId('todo-list'),
+            emptyState: byId('empty-state'),
+            addTaskToggle: byId('add-task-toggle-btn'),
+            addTaskForm: byId('add-task-form'),
+            todoInput: byId('todo-input'),
+            addTaskBtn: byId('add-task-btn'),
+            cancelAddTaskBtn: byId('cancel-add-task-btn'),
+            detailsPanel: byId('task-details-panel'),
+            closePanelBtn: byId('close-panel-btn'),
+            detailsTaskName: byId('details-task-name'),
+            detailsTaskDesc: byId('details-task-desc'),
+            detailsListSelect: byId('details-list-select'),
+            dueDateSelect: byId('due-date-select'),
+            detailsDueDate: byId('details-due-date'),
+            detailsError: byId('details-error'),
+            saveChangesBtn: byId('save-changes-btn'),
+            deleteTaskBtn: byId('delete-task-btn'),
+        };
+    }
+
+    /* ---------------------------------------------------------------------
+     * Data
+     * ------------------------------------------------------------------ */
+
+    function normalizeTodo(todo) {
+        return {
+            id: Number(todo.id),
+            task: String(todo.task || ''),
+            description: String(todo.description || ''),
+            completed: Boolean(todo.completed),
+            due_date: todo.due_date || null,
+            list_id: todo.list_id === null || todo.list_id === undefined ? null : Number(todo.list_id),
+            position: Number(todo.position) || 0,
+        };
+    }
+
+    async function reload() {
+        const data = await TD.api('api/api.php?resource=initial_data');
+
+        state.lists = (data.lists || []).map(function (list) {
+            return { id: Number(list.id), name: String(list.name) };
         });
-        updateActiveNav();
-    }
-    
-    function renderMainContent() {
-        let currentTasks = [];
-        let title = '';
 
-        if (state.currentView.type === 'view') {
-            title = state.currentView.id.charAt(0).toUpperCase() + state.currentView.id.slice(1);
-            const today = new Date().toISOString().split('T')[0];
-            if (state.currentView.id === 'today') {
-                currentTasks = state.todos.filter(t => t.due_date === today);
-            } else if (state.currentView.id === 'upcoming') {
-                currentTasks = state.todos.filter(t => t.due_date && t.due_date > today);
-            }
-        } else { 
-            const list = state.lists.find(l => l.id == state.currentView.id);
-            if (list) {
-                title = list.name;
-                currentTasks = state.todos.filter(t => t.list_id == state.currentView.id);
+        state.todos = (data.todos || []).map(normalizeTodo);
+
+        if (state.view.type === 'list' && !state.lists.some(isCurrentList)) {
+            state.view = { type: 'view', id: 'today' };
+        }
+
+        render();
+    }
+
+    function isCurrentList(list) {
+        return String(list.id) === state.view.id;
+    }
+
+    async function runTaskRequest(body) {
+        try {
+            return await TD.api(URL_TODOS, { method: 'POST', body: body });
+        } catch (error) {
+            handleApiError(error);
+            throw error;
+        }
+    }
+
+    function handleApiError(error) {
+        if (error.status === 401) {
+            TD.redirect('login.html');
+            return;
+        }
+
+        TD.toast(error.message || 'Something went wrong.', 'error');
+    }
+
+    /* ---------------------------------------------------------------------
+     * Rendering
+     * ------------------------------------------------------------------ */
+
+    function render() {
+        renderSidebar();
+        renderTasks();
+        renderCounts();
+    }
+
+    function renderSidebar() {
+        els.listsContainer.replaceChildren();
+
+        state.lists.forEach(function (list) {
+            els.listsContainer.appendChild(buildListRow(list));
+        });
+
+        if (hasUnfiledTasks() || state.view.type === 'unfiled') {
+            els.listsContainer.appendChild(buildUnfiledRow());
+        }
+
+        markActiveNav();
+    }
+
+    function buildListRow(list) {
+        const link = TD.h(
+            'a',
+            {
+                href: '#',
+                class: 'nav-link',
+                dataset: { viewType: 'list', viewId: String(list.id) },
+            },
+            TD.h('span', { class: 'list-color-dot' }),
+            TD.h('span', { class: 'nav-text', title: list.name }, list.name),
+            TD.h('span', { class: 'nav-count', dataset: { count: 'list:' + list.id } }, '0')
+        );
+
+        const remove = TD.h(
+            'button',
+            {
+                type: 'button',
+                class: 'delete-list-btn',
+                dataset: { listId: String(list.id) },
+                title: 'Delete list',
+                'aria-label': 'Delete list ' + list.name,
+            },
+            TD.svg(ICONS.trash)
+        );
+
+        return TD.h('li', {}, link, remove);
+    }
+
+    function buildUnfiledRow() {
+        return TD.h(
+            'li',
+            {},
+            TD.h(
+                'a',
+                {
+                    href: '#',
+                    class: 'nav-link',
+                    dataset: { viewType: 'unfiled', viewId: 'unfiled' },
+                },
+                TD.h('span', { class: 'list-color-dot' }),
+                TD.h('span', { class: 'nav-text' }, 'Uncategorized'),
+                TD.h('span', { class: 'nav-count', dataset: { count: 'unfiled' } }, '0')
+            )
+        );
+    }
+
+    function markActiveNav() {
+        if (!els.sidebar) {
+            return;
+        }
+
+        els.sidebar.querySelectorAll('.nav-link').forEach(function (link) {
+            const isActive =
+                link.dataset.viewType === state.view.type && link.dataset.viewId === state.view.id;
+
+            link.classList.toggle('active', isActive);
+
+            if (isActive) {
+                link.setAttribute('aria-current', 'page');
             } else {
-                handleViewChange('view', 'today');
+                link.removeAttribute('aria-current');
+            }
+        });
+    }
+
+    function renderTasks() {
+        const tasks = currentTasks();
+
+        els.viewTitle.textContent = viewTitle();
+        els.todoList.replaceChildren();
+
+        tasks.forEach(function (todo) {
+            els.todoList.appendChild(buildTaskRow(todo));
+        });
+
+        els.emptyState.hidden = tasks.length > 0;
+        els.emptyState.textContent = emptyMessage();
+    }
+
+    function buildTaskRow(todo) {
+        const inputId = 'todo-' + todo.id;
+        const isOverdue = todo.due_date !== null && !todo.completed && todo.due_date < TD.todayKey();
+
+        const checkbox = TD.h('input', {
+            type: 'checkbox',
+            id: inputId,
+            checked: todo.completed,
+            'aria-label': 'Mark "' + todo.task + '" as done',
+        });
+
+        const row = TD.h(
+            'li',
+            {
+                class: 'todo' + (state.selectedId === todo.id ? ' selected' : ''),
+                dataset: { id: String(todo.id) },
+            },
+            checkbox,
+            TD.h(
+                'div',
+                { class: 'todo-content' },
+                TD.h('label', { class: 'custom-checkbox', for: inputId }, TD.svg(ICONS.check)),
+                TD.h('span', { class: 'todo-text' }, todo.task),
+                todo.due_date
+                    ? TD.h(
+                          'span',
+                          {
+                              class: 'due-date-text' + (isOverdue ? ' is-overdue' : ''),
+                              title: isOverdue ? 'Overdue' : 'Due date',
+                          },
+                          TD.formatDateKey(todo.due_date)
+                      )
+                    : null
+            ),
+            TD.h(
+                'button',
+                {
+                    type: 'button',
+                    class: 'task-chevron',
+                    'aria-label': 'Open details for "' + todo.task + '"',
+                },
+                TD.svg(ICONS.chevron)
+            )
+        );
+
+        checkbox.addEventListener('change', function () {
+            setCompleted(todo, checkbox.checked);
+        });
+
+        row.addEventListener('click', function (event) {
+            if (event.target.closest('.custom-checkbox, input, .task-chevron')) {
                 return;
             }
-        }
-
-        viewTitle.textContent = title;
-        taskCountBadge.textContent = currentTasks.filter(t => !t.completed).length;
-        
-        todoListUL.querySelectorAll('.todo').forEach(item => item.remove());
-
-        currentTasks.forEach(todo => {
-            todoListUL.insertBefore(createTodoItem(todo), addTaskToggleBtn.parentElement);
+            openDetails(todo.id);
         });
+
+        return row;
     }
 
-    function createTodoItem(todo) {
-        const li = document.createElement('li');
-        li.className = 'todo';
-        li.dataset.id = todo.id;
-        if (state.selectedTaskId == todo.id) li.classList.add('selected');
-        const todoId = `todo-${todo.id}`;
-        li.innerHTML = `
-            <input type="checkbox" id="${todoId}" ${todo.completed ? 'checked' : ''}>
-            <div class="todo-content">
-                <label class="custom-checkbox" for="${todoId}">
-                    <svg fill="transparent" viewBox="0 -960 960 960"><path d="M382-240 154-468l57-57 171 171 367-367 57 57-424 424Z"/></svg>
-                </label>
-                <span class="todo-text">${todo.task}</span>
-                ${todo.due_date ? `<span class="due-date-text">${new Date(todo.due_date + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>` : ''}
-            </div>
-            <svg class="task-chevron" xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 -960 960 960" width="24"><path d="m321-80-57-57 240-240-240-240 57-57 297 297L321-80Z"/></svg>
-        `;
-        li.querySelector('input[type="checkbox"]').addEventListener('change', (e) => handleUpdateStatus(e, todo.id));
-        li.addEventListener('click', () => handleSelectTask(todo.id));
-        return li;
-    }
-    
-    function updateSidebarCounts() {
-        const today = new Date().toISOString().split('T')[0];
-        const todayCount = state.todos.filter(t => t.due_date === today && !t.completed).length;
-        const upcomingCount = state.todos.filter(t => t.due_date && t.due_date > today && !t.completed).length;
-        
-        mainNavLinks.querySelector('[data-view-id="today"] .nav-count').textContent = todayCount;
-        mainNavLinks.querySelector('[data-view-id="upcoming"] .nav-count').textContent = upcomingCount;
+    function renderCounts() {
+        const counts = computeCounts();
 
-        state.lists.forEach(list => {
-            const listCount = state.todos.filter(t => t.list_id == list.id && !t.completed).length;
-            const listLink = listsContainer.querySelector(`.nav-link[data-view-id="${list.id}"] .nav-count`);
-            if (listLink) listLink.textContent = listCount;
+        els.sidebar.querySelectorAll('[data-count]').forEach(function (badge) {
+            const value = counts[badge.dataset.count];
+            badge.textContent = String(value === undefined ? 0 : value);
         });
+
+        els.taskCountBadge.textContent = String(currentTasks().filter((todo) => !todo.completed).length);
     }
 
-    function updateActiveNav() {
-        document.querySelectorAll('.sidebar-nav .nav-link.active').forEach(link => link.classList.remove('active'));
-        const { type, id } = state.currentView;
-        const activeLink = document.querySelector(`.nav-link[data-view-type="${type}"][data-view-id="${id}"]`);
-        if (activeLink) activeLink.classList.add('active');
-    }
-
-    // --- MODAL, PANEL & FORM LOGIC ---
-    function openAddListModal() {
-        newListNameInput.value = '';
-        addListModal.classList.add('visible');
-        newListNameInput.focus();
-    }
-
-    function closeAddListModal() {
-        addListModal.classList.remove('visible');
-    }
-
-    function closeDetailsPanel() {
-        if(state.selectedTaskId !== null) {
-            state.selectedTaskId = null;
-            detailsPanel.classList.remove('visible');
-            renderMainContent();
-        }
-    }
-
-    function resetAddTaskForm() {
-        todoInput.value = '';
-        // REMOVED: dueDateInput.value = '';
-        addTaskFormLi.style.display = 'none';
-        addTaskToggleBtn.parentElement.style.display = 'list-item';
-    }
-
-    function getFormattedDate(offset = 0) {
-        const date = new Date();
-        date.setDate(date.getDate() + offset);
-        return date.toISOString().split('T')[0];
-    }
-
-    // --- EVENT HANDLERS ---
-    function handleViewChange(type, id) {
-        state.currentView = { type, id: String(id) };
-        updateActiveNav();
-        renderMainContent();
-        closeDetailsPanel();
-    }
-    
-    async function handleUpdateStatus(event, todoId) {
-        event.stopPropagation();
-        const todoToUpdate = state.todos.find(t => t.id == todoId);
-        if(todoToUpdate) todoToUpdate.completed = event.target.checked;
-        await api.updateStatus(todoId, event.target.checked);
-        updateSidebarCounts();
-        renderMainContent();
-    }
-
-    async function handleSelectTask(id) {
-        state.selectedTaskId = id;
-        try {
-            const taskData = await api.getTodoDetails(id);
-            detailsTaskName.value = taskData.task;
-            detailsTaskDesc.value = taskData.description || '';
-            
-            const today = getFormattedDate(0);
-            const tomorrow = getFormattedDate(1);
-
-            if (!taskData.due_date) {
-                dueDateSelect.value = 'no_date';
-                detailsDueDate.style.display = 'none';
-            } else if (taskData.due_date === today) {
-                dueDateSelect.value = 'today';
-                detailsDueDate.style.display = 'none';
-            } else if (taskData.due_date === tomorrow) {
-                dueDateSelect.value = 'tomorrow';
-                detailsDueDate.style.display = 'none';
-            } else {
-                dueDateSelect.value = 'choose';
-                detailsDueDate.style.display = 'block';
-                detailsDueDate.value = taskData.due_date;
-            }
-
-            detailsListSelect.innerHTML = '';
-            state.lists.forEach(list => {
-                const option = new Option(list.name, list.id);
-                if (list.id == taskData.list_id) option.selected = true;
-                detailsListSelect.appendChild(option);
-            });
-            detailsPanel.classList.add('visible');
-            renderMainContent();
-        } catch (error) {
-            console.error(error);
-            state.selectedTaskId = null;
-        }
-    }
-    
-    async function handleSaveChanges() {
-        const id = state.selectedTaskId;
-        let dueDate = null;
-        if (dueDateSelect.value === 'today') dueDate = getFormattedDate(0);
-        else if (dueDateSelect.value === 'tomorrow') dueDate = getFormattedDate(1);
-        else if (dueDateSelect.value === 'choose') dueDate = detailsDueDate.value || null;
-
-        const updatedData = {
-            id,
-            task: detailsTaskName.value.trim(),
-            description: detailsTaskDesc.value.trim(),
-            list_id: detailsListSelect.value,
-            due_date: dueDate
+    function computeCounts() {
+        const pending = state.todos.filter((todo) => !todo.completed);
+        const today = TD.todayKey();
+        const counts = {
+            'view:today': 0,
+            'view:upcoming': 0,
+            unfiled: 0,
         };
 
-        await api.updateDetails(updatedData);
-        const todoIndex = state.todos.findIndex(t => t.id == id);
-        if (todoIndex > -1) state.todos[todoIndex] = { ...state.todos[todoIndex], ...updatedData };
-        closeDetailsPanel();
+        state.lists.forEach(function (list) {
+            counts['list:' + list.id] = 0;
+        });
+
+        pending.forEach(function (todo) {
+            if (todo.list_id === null) {
+                counts.unfiled += 1;
+            } else if (counts['list:' + todo.list_id] !== undefined) {
+                counts['list:' + todo.list_id] += 1;
+            }
+
+            if (todo.due_date !== null && todo.due_date <= today) {
+                counts['view:today'] += 1;
+            } else if (todo.due_date !== null) {
+                counts['view:upcoming'] += 1;
+            }
+        });
+
+        return counts;
+    }
+
+    /* ---------------------------------------------------------------------
+     * Views
+     * ------------------------------------------------------------------ */
+
+    function currentTasks() {
+        const view = state.view;
+        const today = TD.todayKey();
+        let tasks;
+
+        if (view.type === 'list') {
+            tasks = state.todos.filter((todo) => todo.list_id === Number(view.id));
+        } else if (view.type === 'unfiled') {
+            tasks = state.todos.filter((todo) => todo.list_id === null);
+        } else if (view.id === 'upcoming') {
+            tasks = state.todos.filter((todo) => todo.due_date !== null && todo.due_date > today);
+        } else {
+            // "Today" also surfaces anything that is already overdue.
+            tasks = state.todos.filter((todo) => todo.due_date !== null && todo.due_date <= today);
+        }
+
+        return tasks.sort(function (a, b) {
+            return a.position - b.position || a.id - b.id;
+        });
+    }
+
+    function viewTitle() {
+        if (state.view.type === 'list') {
+            const list = state.lists.find(isCurrentList);
+            return list ? list.name : 'Tasks';
+        }
+
+        if (state.view.type === 'unfiled') {
+            return 'Uncategorized';
+        }
+
+        return state.view.id === 'upcoming' ? 'Upcoming' : 'Today';
+    }
+
+    function emptyMessage() {
+        if (state.view.type === 'list') {
+            return 'No tasks in this list yet. Add one below.';
+        }
+
+        if (state.view.type === 'unfiled') {
+            return 'Every task has a home.';
+        }
+
+        return state.view.id === 'upcoming'
+            ? 'Nothing scheduled ahead. Enjoy the quiet.'
+            : 'Nothing due today. Enjoy the calm.';
+    }
+
+    function changeView(type, id) {
+        state.view = { type: type, id: String(id) };
+        closeDetails(true);
         render();
     }
 
-    async function handleDeleteTask() {
-        if (!confirm('Are you sure you want to delete this task?')) return;
-        const id = state.selectedTaskId;
-        await api.deleteTask(id);
-        state.todos = state.todos.filter(t => t.id != id);
-        closeDetailsPanel();
-        render();
-    }
-    
-    async function handleAddTask() {
-        const text = todoInput.value.trim();
-        // REMOVED: const dueDate = dueDateInput.value;
-        if (!text) return;
-        let listId = (state.currentView.type === 'list') ? state.currentView.id : (state.lists[0]?.id || null);
-        if (!listId) { alert('Please create a list first to add tasks.'); return; }
-        const newTask = await api.addTask(text, listId, null); // MODIFIED: Pass null for due_date
-        state.todos.push(newTask);
-        resetAddTaskForm();
-        render();
+    function hasUnfiledTasks() {
+        return state.todos.some((todo) => todo.list_id === null);
     }
 
-    async function handleAddList() {
-        const name = newListNameInput.value.trim();
-        if (!name) return;
+    /* ---------------------------------------------------------------------
+     * Task actions
+     * ------------------------------------------------------------------ */
+
+    async function setCompleted(todo, completed) {
+        const previous = todo.completed;
+        todo.completed = completed;
+        renderCounts();
+
         try {
-            const newList = await api.addList(name);
-            state.lists.push(newList);
-            closeAddListModal();
-            render();
-            handleViewChange('list', newList.id);
+            await runTaskRequest({ action: 'update_status', id: todo.id, completed: completed });
         } catch (error) {
-            console.error('Failed to add list:', error);
-            alert('Could not add list. Please try again.');
+            todo.completed = previous;
+            renderCounts();
+
+            const checkbox = document.getElementById('todo-' + todo.id);
+            if (checkbox) {
+                checkbox.checked = previous;
+            }
         }
     }
 
-    async function handleDeleteList(listId) {
-        const list = state.lists.find(l => l.id == listId);
-        if (!list) return;
-        if (confirm(`Are you sure you want to delete the "${list.name}" list?\nTasks in this list will become uncategorized.`)) {
-            try {
-                await api.deleteList(listId);
-                if (state.currentView.type === 'list' && state.currentView.id == listId) {
-                    state.currentView = { type: 'view', id: 'today' };
+    function defaultListId() {
+        if (state.view.type === 'list') {
+            return Number(state.view.id);
+        }
+
+        if (state.view.type === 'unfiled') {
+            return null;
+        }
+
+        if (lastListId !== null && state.lists.some((list) => list.id === lastListId)) {
+            return lastListId;
+        }
+
+        return state.lists.length ? state.lists[0].id : null;
+    }
+
+    function defaultDueDate() {
+        if (state.view.type !== 'view') {
+            return null;
+        }
+
+        return state.view.id === 'today' ? TD.todayKey() : TD.addDaysKey(1);
+    }
+
+    async function addTask(event) {
+        event.preventDefault();
+
+        const text = els.todoInput.value.trim();
+
+        if (text === '') {
+            els.todoInput.focus();
+            return;
+        }
+
+        const payload = {
+            action: 'create',
+            text: text,
+            description: '',
+            list_id: defaultListId(),
+            due_date: defaultDueDate(),
+        };
+
+        els.addTaskBtn.disabled = true;
+
+        try {
+            const created = normalizeTodo(await runTaskRequest(payload));
+            state.todos.push(created);
+
+            if (created.list_id !== null) {
+                lastListId = created.list_id;
+            }
+
+            els.todoInput.value = '';
+            render();
+            els.todoInput.focus();
+        } catch (error) {
+            els.todoInput.focus();
+        } finally {
+            els.addTaskBtn.disabled = false;
+        }
+    }
+
+    /* ---------------------------------------------------------------------
+     * Details panel
+     * ------------------------------------------------------------------ */
+
+    function openDetails(id) {
+        const todo = state.todos.find((item) => item.id === id);
+
+        if (!todo) {
+            return;
+        }
+
+        state.selectedId = id;
+        els.detailsTaskName.value = todo.task;
+        els.detailsTaskDesc.value = todo.description;
+        fillListSelect(todo.list_id);
+        setDueDateControls(todo.due_date);
+        clearDetailsError();
+
+        els.detailsPanel.classList.add('visible');
+        els.detailsPanel.setAttribute('aria-hidden', 'false');
+        renderTasks();
+
+        // Focusing on a phone would pop the keyboard over the panel.
+        if (window.matchMedia('(pointer: fine)').matches) {
+            els.detailsTaskName.focus({ preventScroll: true });
+        }
+    }
+
+    function closeDetails(silent) {
+        state.selectedId = null;
+        els.detailsPanel.classList.remove('visible');
+        els.detailsPanel.setAttribute('aria-hidden', 'true');
+        clearDetailsError();
+
+        if (!silent) {
+            renderTasks();
+        }
+    }
+
+    function fillListSelect(listId) {
+        const options = [TD.h('option', { value: '' }, 'Uncategorized')];
+
+        state.lists.forEach(function (list) {
+            options.push(TD.h('option', { value: String(list.id) }, list.name));
+        });
+
+        els.detailsListSelect.replaceChildren(...options);
+        els.detailsListSelect.value = listId === null ? '' : String(listId);
+    }
+
+    function setDueDateControls(dueDate) {
+        const today = TD.todayKey();
+        const tomorrow = TD.addDaysKey(1);
+
+        if (dueDate === null) {
+            els.dueDateSelect.value = 'no_date';
+            els.detailsDueDate.value = '';
+        } else if (dueDate === today) {
+            els.dueDateSelect.value = 'today';
+            els.detailsDueDate.value = today;
+        } else if (dueDate === tomorrow) {
+            els.dueDateSelect.value = 'tomorrow';
+            els.detailsDueDate.value = tomorrow;
+        } else {
+            els.dueDateSelect.value = 'choose';
+            els.detailsDueDate.value = dueDate;
+        }
+
+        syncDueDateVisibility();
+    }
+
+    function syncDueDateVisibility() {
+        els.detailsDueDate.hidden = els.dueDateSelect.value !== 'choose';
+    }
+
+    function resolveDueDate() {
+        switch (els.dueDateSelect.value) {
+            case 'today':
+                return TD.todayKey();
+            case 'tomorrow':
+                return TD.addDaysKey(1);
+            case 'choose':
+                return els.detailsDueDate.value || null;
+            default:
+                return null;
+        }
+    }
+
+    function showDetailsError(message) {
+        els.detailsError.textContent = message;
+        els.detailsError.hidden = !message;
+    }
+
+    function clearDetailsError() {
+        showDetailsError('');
+    }
+
+    async function saveDetails() {
+        const todo = state.todos.find((item) => item.id === state.selectedId);
+
+        if (!todo) {
+            return;
+        }
+
+        const task = els.detailsTaskName.value.trim();
+
+        if (task === '') {
+            showDetailsError('Give your task a name before saving.');
+            els.detailsTaskName.focus();
+            return;
+        }
+
+        const payload = {
+            action: 'update_details',
+            id: todo.id,
+            task: task,
+            description: els.detailsTaskDesc.value.trim(),
+            due_date: resolveDueDate(),
+            list_id: els.detailsListSelect.value === '' ? null : Number(els.detailsListSelect.value),
+        };
+
+        els.saveChangesBtn.disabled = true;
+
+        try {
+            await runTaskRequest(payload);
+
+            todo.task = payload.task;
+            todo.description = payload.description;
+            todo.due_date = payload.due_date;
+            todo.list_id = payload.list_id;
+
+            if (payload.list_id !== null) {
+                lastListId = payload.list_id;
+            }
+
+            closeDetails(true);
+            render();
+            TD.toast('Task updated.', 'success');
+        } catch (error) {
+            if (error.status === 401) {
+                return;
+            }
+
+            showDetailsError(error.fields && error.fields.task ? error.fields.task : error.message);
+        } finally {
+            els.saveChangesBtn.disabled = false;
+        }
+    }
+
+    async function deleteTask() {
+        const todo = state.todos.find((item) => item.id === state.selectedId);
+
+        if (!todo) {
+            return;
+        }
+
+        if (!window.confirm('Delete "' + todo.task + '"? This cannot be undone.')) {
+            return;
+        }
+
+        els.deleteTaskBtn.disabled = true;
+
+        try {
+            await runTaskRequest({ action: 'delete', id: todo.id });
+            state.todos = state.todos.filter((item) => item.id !== todo.id);
+            closeDetails(true);
+            render();
+            TD.toast('Task deleted.', 'success');
+        } catch (error) {
+            /* handled by runTaskRequest */
+        } finally {
+            els.deleteTaskBtn.disabled = false;
+        }
+    }
+
+    /* ---------------------------------------------------------------------
+     * Lists
+     * ------------------------------------------------------------------ */
+
+    function openListModal() {
+        els.newListNameInput.value = '';
+        els.newListError.hidden = true;
+        els.addListModal.classList.add('visible');
+        els.addListModal.setAttribute('aria-hidden', 'false');
+        els.newListNameInput.focus();
+    }
+
+    function closeListModal() {
+        els.addListModal.classList.remove('visible');
+        els.addListModal.setAttribute('aria-hidden', 'true');
+        els.addListBtn.focus();
+    }
+
+    async function createList(event) {
+        event.preventDefault();
+
+        const name = els.newListNameInput.value.trim();
+
+        if (name === '') {
+            els.newListError.textContent = 'Give your list a name.';
+            els.newListError.hidden = false;
+            els.newListNameInput.focus();
+            return;
+        }
+
+        els.saveNewListBtn.disabled = true;
+
+        try {
+            const list = await TD.api(URL_LISTS, { method: 'POST', body: { action: 'create', name: name } });
+
+            state.lists.push({ id: Number(list.id), name: String(list.name) });
+            state.lists.sort(function (a, b) {
+                return a.name.localeCompare(b.name);
+            });
+
+            closeListModal();
+            changeView('list', list.id);
+            TD.toast('List "' + list.name + '" created.', 'success');
+        } catch (error) {
+            els.newListError.textContent = (error.fields && error.fields.name) || error.message;
+            els.newListError.hidden = false;
+        } finally {
+            els.saveNewListBtn.disabled = false;
+        }
+    }
+
+    async function deleteList(listId) {
+        const list = state.lists.find((item) => item.id === listId);
+
+        if (!list) {
+            return;
+        }
+
+        const question =
+            'Delete the "' + list.name + '" list?\n\n' +
+            'Its tasks are kept and moved to Uncategorized.';
+
+        if (!window.confirm(question)) {
+            return;
+        }
+
+        try {
+            await TD.api(URL_LISTS, { method: 'POST', body: { action: 'delete', id: listId } });
+
+            state.lists = state.lists.filter((item) => item.id !== listId);
+            state.todos.forEach(function (todo) {
+                if (todo.list_id === listId) {
+                    todo.list_id = null;
                 }
-                await reloadData();
-            } catch (error) {
-                console.error("Failed to delete list:", error);
-                alert("Could not delete the list. Please try again.");
-            }
-        }
-    }
+            });
 
-    async function reloadData() {
-        try {
-            const data = await api.getInitialData();
-            state.lists = data.lists || [];
-            state.todos = data.todos || [];
-            render();
+            if (state.view.type === 'list' && Number(state.view.id) === listId) {
+                changeView('view', 'today');
+            } else {
+                render();
+            }
+
+            TD.toast('List deleted.', 'success');
         } catch (error) {
-            console.error("Failed to reload data:", error);
-            document.body.innerHTML = `<div class="loading-error">${error.message}. Please try again later.</div>`;
+            handleApiError(error);
         }
     }
-    
-    // --- INITIALIZATION ---
-    async function init() {
-        document.querySelector('.sidebar-nav').addEventListener('click', (e) => {
-            const link = e.target.closest('.nav-link');
-            const deleteBtn = e.target.closest('.delete-list-btn');
-            if (link && link.dataset.viewId) {
-                e.preventDefault();
-                handleViewChange(link.dataset.viewType, link.dataset.viewId);
-            } else if (deleteBtn && deleteBtn.dataset.listId) {
-                e.preventDefault();
-                handleDeleteList(deleteBtn.dataset.listId);
-            }
-        });
 
-        addTaskToggleBtn.addEventListener('click', () => {
-            addTaskFormLi.style.display = 'block';
-            addTaskToggleBtn.parentElement.style.display = 'none';
-            todoInput.focus();
-        });
-        addTaskBtn.addEventListener('click', handleAddTask);
-        cancelAddTaskBtn.addEventListener('click', resetAddTaskForm);
-        todoInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') handleAddTask(); });
-        
-        addListBtn.addEventListener('click', openAddListModal);
-        cancelNewListBtn.addEventListener('click', closeAddListModal);
-        saveNewListBtn.addEventListener('click', handleAddList);
-        addListModal.addEventListener('click', (e) => {
-            if (e.target === addListModal) closeAddListModal();
-        });
-        newListNameInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') handleAddList(); });
-        
-        closePanelBtn.addEventListener('click', closeDetailsPanel);
-        saveChangesBtn.addEventListener('click', handleSaveChanges);
-        deleteTaskBtn.addEventListener('click', handleDeleteTask);
+    /* ---------------------------------------------------------------------
+     * Drag and drop
+     * ------------------------------------------------------------------ */
 
-        dueDateSelect.addEventListener('change', () => {
-            detailsDueDate.style.display = (dueDateSelect.value === 'choose') ? 'block' : 'none';
-            if (dueDateSelect.value === 'choose') detailsDueDate.focus();
-        });
-        
-        new Sortable(todoListUL, {
+    function enableDragAndDrop() {
+        if (typeof window.Sortable !== 'function') {
+            return;
+        }
+
+        window.Sortable.create(els.todoList, {
             animation: 150,
-            filter: '.add-task-toggle, .add-task-form-container',
-            onEnd: async (evt) => {
-                const orderedIds = Array.from(evt.target.querySelectorAll('.todo')).map(li => parseInt(li.dataset.id));
-                await api.saveOrder(orderedIds);
-                await reloadData();
-            }
+            draggable: '.todo',
+            ghostClass: 'todo-ghost',
+            chosenClass: 'todo-chosen',
+            onEnd: persistOrder,
         });
-
-        await reloadData();
     }
 
-    init().catch(error => {
-        console.error("Initialization failed:", error);
-        document.body.innerHTML = `<div class="loading-error">${error.message}. Please try again later.</div>`;
-    });
-});
+    async function persistOrder() {
+        const ids = Array.from(els.todoList.querySelectorAll('.todo')).map(function (row) {
+            return Number(row.dataset.id);
+        });
+
+        if (ids.length < 2) {
+            return;
+        }
+
+        // Mirror the server: reuse the position slots these tasks already own.
+        const moved = ids
+            .map(function (id) {
+                return state.todos.find((todo) => todo.id === id);
+            })
+            .filter(Boolean);
+
+        const slots = moved
+            .map(function (todo) {
+                return todo.position;
+            })
+            .sort(function (a, b) {
+                return a - b;
+            });
+
+        moved.forEach(function (todo, index) {
+            todo.position = slots[index];
+        });
+
+        try {
+            await runTaskRequest({ action: 'reorder', order: ids });
+        } catch (error) {
+            await reload().catch(function () {});
+        }
+    }
+
+    /* ---------------------------------------------------------------------
+     * Events
+     * ------------------------------------------------------------------ */
+
+    function bindEvents() {
+        els.sidebar.addEventListener('click', function (event) {
+            const deleteButton = event.target.closest('.delete-list-btn');
+            const link = event.target.closest('.nav-link');
+
+            if (deleteButton) {
+                event.preventDefault();
+                event.stopPropagation();
+                deleteList(Number(deleteButton.dataset.listId));
+                return;
+            }
+
+            if (link) {
+                event.preventDefault();
+                changeView(link.dataset.viewType, link.dataset.viewId);
+            }
+        });
+
+        els.addTaskToggle.addEventListener('click', showAddTaskForm);
+        els.cancelAddTaskBtn.addEventListener('click', hideAddTaskForm);
+        els.addTaskForm.addEventListener('submit', addTask);
+
+        els.addListBtn.addEventListener('click', openListModal);
+        els.cancelNewListBtn.addEventListener('click', closeListModal);
+        els.addListModal.addEventListener('click', function (event) {
+            if (event.target === els.addListModal) {
+                closeListModal();
+            }
+        });
+        els.addListModal.querySelector('form').addEventListener('submit', createList);
+
+        els.closePanelBtn.addEventListener('click', function () {
+            closeDetails();
+        });
+        els.saveChangesBtn.addEventListener('click', saveDetails);
+        els.deleteTaskBtn.addEventListener('click', deleteTask);
+        els.dueDateSelect.addEventListener('change', syncDueDateVisibility);
+
+        document.addEventListener('keydown', function (event) {
+            if (event.key !== 'Escape') {
+                return;
+            }
+
+            if (els.addListModal.classList.contains('visible')) {
+                closeListModal();
+            } else if (state.selectedId !== null) {
+                closeDetails();
+            }
+        });
+
+        enableDragAndDrop();
+    }
+
+    function showAddTaskForm() {
+        els.addTaskToggle.hidden = true;
+        els.addTaskForm.hidden = false;
+        els.todoInput.focus();
+    }
+
+    function hideAddTaskForm() {
+        els.addTaskForm.hidden = true;
+        els.addTaskToggle.hidden = false;
+        els.todoInput.value = '';
+        els.addTaskToggle.focus();
+    }
+
+    /* ---------------------------------------------------------------------
+     * Fatal errors
+     * ------------------------------------------------------------------ */
+
+    function showFatalError(error) {
+        if (error.status === 401) {
+            TD.redirect('login.html');
+            return;
+        }
+
+        const area = document.querySelector('.task-area');
+
+        if (!area) {
+            return;
+        }
+
+        area.replaceChildren(
+            TD.h(
+                'div',
+                { class: 'loading-error' },
+                TD.h('p', {}, error.message || 'We could not load your tasks.'),
+                TD.h(
+                    'button',
+                    {
+                        type: 'button',
+                        class: 'panel-button primary',
+                        onClick: function () {
+                            window.location.reload();
+                        },
+                    },
+                    'Try again'
+                )
+            )
+        );
+    }
+})();

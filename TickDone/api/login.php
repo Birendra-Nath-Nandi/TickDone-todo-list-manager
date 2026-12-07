@@ -1,41 +1,53 @@
 <?php
-// api/login.php
-session_start();
-require 'db_config.php';
+/**
+ * POST /api/login.php  { username, password }
+ * The "username" field accepts either the username or the email address.
+ */
 
-$data = json_decode(file_get_contents('php://input'));
+require __DIR__ . '/bootstrap.php';
+require_method('POST');
+require_json_request();
 
-if (!empty($data->username) && !empty($data->password)) {
-    $login_identifier = $data->username; // This can be either username or email
+$body = read_json_body();
+$identifier = body_string($body, 'username');
+$password = (string) ($body['password'] ?? '');
 
-    // Updated query to check both username and email columns
-    $stmt = $conn->prepare("SELECT id, password, is_verified FROM users WHERE username = :login OR email = :login");
-    $stmt->bindParam(':login', $login_identifier);
-    $stmt->execute();
-
-    if ($stmt->rowCount() > 0) {
-        $user = $stmt->fetch(PDO::FETCH_ASSOC);
-
-        // First, check if the password is correct
-        if (password_verify($data->password, $user['password'])) {
-            
-            // Second, check if the account has been verified
-            if ($user['is_verified'] == 1) {
-                // Success! Store user ID in the session
-                $_SESSION['user_id'] = $user['id'];
-                echo json_encode(['success' => 'Logged in successfully.']);
-            } else {
-                http_response_code(403); // Forbidden
-                echo json_encode(['error' => 'Please verify your email before logging in.']);
-            }
-
-        } else {
-            http_response_code(401); // Unauthorized
-            echo json_encode(['error' => 'Invalid credentials.']);
-        }
-    } else {
-        http_response_code(401); // Unauthorized
-        echo json_encode(['error' => 'Invalid credentials.']);
-    }
+if ($identifier === '' || $password === '') {
+    fail('Enter your username (or email) and your password.', 422);
 }
-?>
+
+$stmt = $pdo->prepare(
+    'SELECT id, password, is_verified, profile_completed
+       FROM users
+      WHERE username = :username OR email = :email
+      LIMIT 1'
+);
+$stmt->execute([':username' => $identifier, ':email' => $identifier]);
+$user = $stmt->fetch();
+
+if ($user === false) {
+    // Spend roughly the same time as a real verification so response times
+    // do not reveal whether an account exists.
+    password_verify($password, password_hash('not-a-real-password', PASSWORD_DEFAULT));
+    fail('Incorrect username or password.', 401);
+}
+
+if (!password_verify($password, $user['password'])) {
+    fail('Incorrect username or password.', 401);
+}
+
+if (!(bool) $user['is_verified']) {
+    fail('Please verify your email address before signing in.', 403);
+}
+
+sign_in((int) $user['id']);
+
+if (password_needs_rehash($user['password'], PASSWORD_DEFAULT)) {
+    $update = $pdo->prepare('UPDATE users SET password = ? WHERE id = ?');
+    $update->execute([password_hash($password, PASSWORD_DEFAULT), (int) $user['id']]);
+}
+
+json_response([
+    'success' => true,
+    'redirect' => (bool) $user['profile_completed'] ? 'app.html' : 'complete_profile.html',
+]);

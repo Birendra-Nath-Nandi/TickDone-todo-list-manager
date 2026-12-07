@@ -1,58 +1,104 @@
-document.addEventListener('DOMContentLoaded', () => {
-    const header = document.getElementById('header');
-    const heroGraphic = document.getElementById('hero-graphic');
-    const showcaseGraphic = document.getElementById('showcase-graphic'); // New mockup graphic
-    const animatedElements = document.querySelectorAll('.animate-on-scroll');
+/**
+ * Marketing pages (index.html and about.html): sticky header, scroll reveal
+ * and the subtle 3D parallax on the hero mock-up.
+ */
+(function () {
+    'use strict';
 
-    // --- Header Scroll Effect ---
-    window.addEventListener('scroll', () => {
-        if (window.scrollY > 20) {
-            header.classList.add('scrolled');
-        } else {
-            header.classList.remove('scrolled');
-        }
-    }, { passive: true });
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    // --- Parallax Mouse Move Effect ---
-    document.body.addEventListener('mousemove', (e) => {
-        // Prevent effect on smaller screens where it might be distracting
-        if (window.innerWidth < 1024) {
-             if (heroGraphic) heroGraphic.style.transform = `rotateY(-15deg) rotateX(10deg)`;
-             if (showcaseGraphic) showcaseGraphic.style.transform = `rotateY(15deg) rotateX(5deg)`;
-             return;
-        }
-
-        const { clientX, clientY } = e;
-        const { innerWidth, innerHeight } = window;
-
-        const xRotation = (clientY / innerHeight - 0.5) * -20;
-        const yRotation = (clientX / innerWidth - 0.5) * 20;
-
-        // Apply effect to hero graphic
-        if (heroGraphic) {
-            heroGraphic.style.transform = `rotateX(${10 + xRotation}deg) rotateY(${-15 + yRotation}deg)`;
-        }
-        
-        // Apply effect to showcase graphic (with slightly different rotation for variety)
-        if (showcaseGraphic) {
-            showcaseGraphic.style.transform = `rotateX(${5 + xRotation * 0.5}deg) rotateY(${15 + yRotation * 0.8}deg)`;
-        }
+    document.addEventListener('DOMContentLoaded', function () {
+        setupHeader();
+        setupScrollReveal();
+        setupParallax();
     });
 
-    // --- Scroll-triggered Animations ---
-    const observer = new IntersectionObserver((entries) => {
-        entries.forEach(entry => {
-            if (entry.isIntersecting) {
-                entry.target.classList.add('is-visible');
-                // Optional: Stop observing after animation
-                // observer.unobserve(entry.target); 
-            }
+    function setupHeader() {
+        const header = document.getElementById('header');
+
+        if (!header) {
+            return;
+        }
+
+        function update() {
+            header.classList.toggle('scrolled', window.scrollY > 20);
+        }
+
+        update();
+        window.addEventListener('scroll', update, { passive: true });
+    }
+
+    function setupScrollReveal() {
+        const elements = Array.from(document.querySelectorAll('.animate-on-scroll'));
+
+        if (elements.length === 0) {
+            return;
+        }
+
+        if (prefersReducedMotion || !('IntersectionObserver' in window)) {
+            elements.forEach(function (element) {
+                element.classList.add('is-visible');
+            });
+            return;
+        }
+
+        const observer = new IntersectionObserver(
+            function (entries) {
+                entries.forEach(function (entry) {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('is-visible');
+                        observer.unobserve(entry.target);
+                    }
+                });
+            },
+            { threshold: 0.1, rootMargin: '0px 0px -40px 0px' }
+        );
+
+        elements.forEach(function (element) {
+            observer.observe(element);
         });
-    }, {
-        threshold: 0.1 // Trigger when 10% of the element is visible
-    });
+    }
 
-    animatedElements.forEach(el => {
-        observer.observe(el);
-    });
-});
+    function setupParallax() {
+        const hero = document.getElementById('hero-graphic');
+        const showcase = document.getElementById('showcase-graphic');
+
+        if ((!hero && !showcase) || prefersReducedMotion || window.matchMedia('(pointer: coarse)').matches) {
+            return;
+        }
+
+        let frame = 0;
+        let pointerX = 0;
+        let pointerY = 0;
+
+        function render() {
+            frame = 0;
+
+            const rotateX = (pointerY / window.innerHeight - 0.5) * -20;
+            const rotateY = (pointerX / window.innerWidth - 0.5) * 20;
+
+            if (hero) {
+                hero.style.transform =
+                    'rotateX(' + (10 + rotateX).toFixed(2) + 'deg) rotateY(' + (-15 + rotateY).toFixed(2) + 'deg)';
+            }
+
+            if (showcase) {
+                showcase.style.transform =
+                    'rotateX(' + (5 + rotateX * 0.5).toFixed(2) + 'deg) rotateY(' + (15 + rotateY * 0.8).toFixed(2) + 'deg)';
+            }
+        }
+
+        document.body.addEventListener(
+            'mousemove',
+            function (event) {
+                pointerX = event.clientX;
+                pointerY = event.clientY;
+
+                if (frame === 0) {
+                    frame = window.requestAnimationFrame(render);
+                }
+            },
+            { passive: true }
+        );
+    }
+})();

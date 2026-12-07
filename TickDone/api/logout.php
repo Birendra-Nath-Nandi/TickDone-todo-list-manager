@@ -1,8 +1,13 @@
 <?php
-// logout.php
-session_start();
-session_unset();
-session_destroy();
-header('Location: ../login.html'); // Redirect to login page
-exit();
-?>
+/**
+ * GET/POST /api/logout.php
+ * Ends the session and sends the visitor back to the sign-in page.
+ */
+
+require __DIR__ . '/bootstrap.php';
+require_method('GET', 'POST');
+
+sign_out();
+
+header('Location: ' . root_url('login.html'), true, 302);
+exit;
