@@ -28,6 +28,8 @@ palette, drag-to-reorder lists and a light/dark theme that actually matches.
 | --- | --- |
 | ![Insights](docs/insights.png) | ![All tasks in dark mode](docs/all-dark.png) |
 
+![About the project](docs/about.png)
+
 ## Stack
 
 | Layer | Choice |
@@ -106,6 +108,14 @@ Sessions are random 32-byte tokens kept in an httpOnly cookie; only a SHA-256 ha
 the database, so a leaked SQLite file cannot be replayed as a login. Password resets use the same
 pattern with a one-hour expiry. Email delivery is intentionally not wired up: in development the
 reset link is surfaced in the API response so the flow is still testable end to end.
+
+## About the project
+
+The `/about` page tells the story: TickDone began in 2025 as the capstone
+of a three-month PHP & MySQL internship course at **Mallabhum Institute of Technology** (BTech,
+Dept. of Computer Science & Engineering), built by a team of seven students — Birendra Nath Nandi,
+Soumyadeep Chatterjee, Soumyadeb Chakraborty, Pranay Dey, Subhadip Dey, Subhadeep Patra and Swadesh
+Nemo — and was rebuilt from scratch as v2.
 
 ## The previous version
 

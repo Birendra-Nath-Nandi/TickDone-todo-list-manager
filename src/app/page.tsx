@@ -65,6 +65,12 @@ export default function LandingPage() {
           >
             Features
           </a>
+          <Link
+            href="/about"
+            className="hidden h-9 items-center rounded-full px-3 text-[12.5px] font-medium text-muted transition-colors hover:bg-surface-2 hover:text-ink sm:flex"
+          >
+            About
+          </Link>
           <ThemeToggle />
           <Link
             href="/login"
@@ -200,6 +206,7 @@ export default function LandingPage() {
           <Logo size={20} wordmarkClassName="text-[13px]" />
           <span className="font-mono text-[10px] text-muted/60">v2</span>
           <span className="ml-auto flex items-center gap-3">
+            <Link href="/about" className="hover:text-ink">About</Link>
             <Link href="/login" className="hover:text-ink">Sign in</Link>
             <Link href="/register" className="hover:text-ink">Create account</Link>
           </span>

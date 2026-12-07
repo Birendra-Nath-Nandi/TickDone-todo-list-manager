@@ -27,6 +27,12 @@ export function AuthShell({
         </Link>
         <div className="flex items-center gap-1">
           <Link
+            href="/about"
+            className="hidden h-9 items-center rounded-full px-3 text-[12px] font-medium text-muted transition-colors hover:bg-surface-2 hover:text-ink sm:flex"
+          >
+            About
+          </Link>
+          <Link
             href="/"
             className="hidden h-9 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium text-muted transition-colors hover:bg-surface-2 hover:text-ink sm:flex"
           >
