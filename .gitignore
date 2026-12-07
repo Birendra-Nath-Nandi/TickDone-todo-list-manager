@@ -25,6 +25,9 @@ prisma/*.db
 # generated prisma client (created by `prisma generate`)
 src/generated/
 
+# editor / agent scratch files
+AGENTS.md
+
 # misc
 .DS_Store
 *.pem
