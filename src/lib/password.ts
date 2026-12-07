@@ -1,0 +1,15 @@
+import bcrypt from "bcryptjs";
+
+const ROUNDS = 11;
+
+export function hashPassword(password: string) {
+  return bcrypt.hashSync(password, ROUNDS);
+}
+
+export function verifyPassword(password: string, hash: string) {
+  try {
+    return bcrypt.compareSync(password, hash);
+  } catch {
+    return false;
+  }
+}

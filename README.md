@@ -1,60 +1,118 @@
-# TickDone - To-Do List Manager
+# TickDone
 
-TickDone is a feature-rich, full-stack to-do list web application. This project was developed as part of a 3-month internship in PHP & MySQL by a team of B.Tech students. It showcases a complete user authentication system, task and list management, and a clean, responsive user interface.
+**A todo list that gets out of the way.** TickDone is a fast, keyboard-first task manager for
+projects, labels and subtasks — with a quick-add bar that understands plain language, a command
+palette, drag-to-reorder lists and a light/dark theme that actually matches.
 
-## About the Project
+![TickDone — Today view](docs/today-light.png)
 
-This web application was created by a team of 3rd-year Computer Science & Engineering students from Mallabhum Institute of Technology. It represents the culmination of their learning and collaboration during a 3-month internship program focused on PHP and MySQL.
+## Highlights
 
-## Features
+- **Quick add in plain language** — type `Pay the electricity bill tomorrow 9am #home !high` and
+  TickDone pulls out the due date, the label and the priority before you finish typing.
+- **Views that answer questions** — Today (with an overdue shelf), Upcoming grouped by day,
+  Inbox for anything unscheduled, All tasks, Completed, plus one page per project and label.
+- **A real task panel** — notes, due date and time, four priority levels, project, labels,
+  subtasks, duplicate, delete. Every edit autosaves after a short debounce.
+- **Keyboard-first** — `⌘K` command palette, `g` + letter navigation, `n` for a new task,
+  `y` to complete the focused task, `?` for the full cheatsheet.
+- **Drag to reorder** — by pointer or from the keyboard (space, arrows, space). Order is stored
+  per user, not per view.
+- **Insights** — completion streak, 7-day chart, open work by priority and by project.
+- **Light and dark themes**, a mobile layout with a bottom bar, and a proper empty state for
+  every view.
+- **Accounts on your own machine** — email + password sign-up, sessions in the database,
+  password reset tokens, a rate limiter on auth routes, and a one-click demo workspace.
 
-  * **User Authentication:** Secure user registration and login system with email verification and password reset functionality.
-  * **Task Management:** Create, update, and delete tasks with due dates and descriptions.
-  * **List Organization:** Group tasks into custom lists for better organization.
-  * **Intuitive UI:** A clean and modern user interface for a seamless user experience.
-  * **Drag & Drop:** Reorder tasks with a simple drag-and-drop interface.
+| Insights | Dark mode |
+| --- | --- |
+| ![Insights](docs/insights.png) | ![All tasks in dark mode](docs/all-dark.png) |
 
-## Technologies Used
+## Stack
 
-  * **Frontend:** HTML, CSS, JavaScript
-  * **Backend:** PHP
-  * **Database:** MySQL
+| Layer | Choice |
+| --- | --- |
+| Framework | [Next.js 16](https://nextjs.org) (App Router, Turbopack, Route Handlers) |
+| UI | React 19, Tailwind CSS 4, [motion](https://motion.dev) for transitions, lucide icons |
+| Data | [Prisma 7](https://www.prisma.io) with SQLite via `better-sqlite3` |
+| Client state | SWR with optimistic mutations |
+| Validation | Zod |
+| Auth | Database sessions, httpOnly cookies, `bcryptjs` password hashing |
 
-## Getting Started
+No UI kit and no auth library — the components, the session layer and the API envelope are all
+in `src/`, which keeps the whole app readable end to end.
 
-To get a local copy up and running, follow these simple steps.
+## Getting started
 
-### Prerequisites
+```bash
+git clone https://github.com/Birendra-Nath-Nandi/TickDone-todo-list-manager.git
+cd TickDone-todo-list-manager
+npm install            # also runs `prisma generate`
+npm run db:reset       # create the SQLite database, run migrations, seed demo data
+npm run dev            # http://localhost:3000
+```
 
-  * A web server environment (e.g., XAMPP, WAMP, or MAMP)
-  * PHP
-  * MySQL
+Sign in with the seeded demo account, or press **Explore the demo workspace** on the login page:
 
-### Installation
+```
+Email:    demo@tickdone.app
+Password: demo1234
+```
 
-1.  **Clone the repo**
-    ```sh
-    git clone https://github.com/birendra-nath-nandi/TickDone-Todo-List-Manager.git
-    ```
-2.  **Database Setup**
-      * Create a new database named `tickdone_db` in phpMyAdmin.
-      * Import the `main.sql` file into the new database.
-3.  **Configuration**
-      * Update the database credentials in `TickDone/api/db_config.php` if they differ from the XAMPP defaults (root username, no password).
-      * Configure your email settings in `TickDone/api/signup.php` and `TickDone/api/forgot_password.php` to enable email verification and password resets.
+A fresh install needs no configuration: the database defaults to `./dev.db` and the app to
+`http://localhost:3000`. Copy `.env.example` to `.env` if you want to change either.
 
-## Screenshot
+## Scripts
 
-<p align="center">
-  <img src="docs\assets\images\screenshot.png" alt="Screenshot"/>
-</p>
+| Script | What it does |
+| --- | --- |
+| `npm run dev` | Start the dev server |
+| `npm run build` | Generate the Prisma client and build for production |
+| `npm start` | Serve the production build |
+| `npm run typecheck` | `tsc --noEmit` |
+| `npm run db:seed` | Recreate the demo user, projects, labels and 25 tasks |
+| `npm run db:reset` | Drop the database, replay migrations and seed |
+| `npm run db:migrate` | Apply pending migrations |
+| `npm run db:studio` | Open Prisma Studio |
 
-## Team
+## Keyboard shortcuts
 
-  * **Birendra Nath Nandi** (Team Leader)
-  * Soumyadeep Chatterjee
-  * Soumyadeb Chakraborty
-  * Pranay Dey
-  * Subhadip Dey
-  * Subhadeep Patra
-  * Swadesh Nemo
+| Keys | Action |
+| --- | --- |
+| `⌘K` / `Ctrl K` or `/` | Command palette — search tasks, projects, labels and actions |
+| `g` then `t` `u` `i` `a` `c` `r` `s` | Today, Upcoming, Inbox, All, Completed, Insights, Settings |
+| `n` | Focus quick add |
+| `y` | Complete the focused task |
+| `?` | Shortcut cheatsheet |
+| `Esc` | Close the panel, dialog or palette |
+
+## How it is put together
+
+```
+prisma/            schema, migrations
+scripts/seed.ts    demo workspace
+src/app/           routes: marketing page, auth pages, /app shell, /api handlers
+src/components/    ui primitives, auth forms, app views
+src/lib/           db client, session auth, validation, task service, date helpers
+```
+
+The client talks to a small JSON API (`/api/bootstrap`, `/api/tasks`, `/api/projects`,
+`/api/labels`, `/api/me`) through one `fetch` wrapper. Mutations are optimistic: the UI updates
+immediately, then SWR revalidates `bootstrap` so counts, overdue shelves and insights stay in
+sync. Route handlers share a single envelope — `{ data }` on success, `{ error, fields? }` on
+failure — and every state-changing request is checked for a same-origin `Origin` header.
+
+Sessions are random 32-byte tokens kept in an httpOnly cookie; only a SHA-256 hash is stored in
+the database, so a leaked SQLite file cannot be replayed as a login. Password resets use the same
+pattern with a one-hour expiry. Email delivery is intentionally not wired up: in development the
+reset link is surfaced in the API response so the flow is still testable end to end.
+
+## The previous version
+
+TickDone v1 was a PHP + MySQL app from 2025. It has been archived, untouched, on the
+[`archive/php-v1`](https://github.com/Birendra-Nath-Nandi/TickDone-todo-list-manager/tree/archive/php-v1)
+branch: same repository, its own README, its own history.
+
+## License
+
+Personal project — use it, fork it, learn from it.
